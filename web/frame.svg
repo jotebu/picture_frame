@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 248" fill="none">
+  <title>Bilderrahmen</title>
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#20e6ff"/>
+      <stop offset="1" stop-color="#38eff9"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-5 119 130)" fill="#09234e">
+    <path d="M37 188h35l-10 34q-2 8-11 8H39q-12 0-9-12zm129 0h34l8 30q3 12-9 12h-13q-8 0-11-8z"/>
+    <rect x="7" y="52" width="224" height="151" rx="29"/>
+    <rect x="23" y="68" width="192" height="119" rx="13" fill="url(#glass)"/>
+    <g fill="none" stroke="#09234e" stroke-width="12" stroke-linecap="round">
+      <path d="M64 117c0-20 29-20 29 0m52 0c0-20 29-20 29 0"/>
+      <path d="M99 143c8 17 32 17 40 0"/>
+    </g>
+  </g>
+  <path fill="#ffc400" d="M218 5q3-9 6 0c4 13 6 15 19 19q9 3 0 6c-13 4-15 6-19 19q-3 9-6 0c-4-13-6-15-19-19q-9-3 0-6c13-4 15-6 19-19Z"/>
+</svg>

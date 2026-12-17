@@ -97,6 +97,10 @@ class FrameTests(unittest.TestCase):
         self.assertNotIn("__FRAME_VERSION__", page.text)
         self.assertEqual(page.headers["X-Frame-Version"], app.VERSION)
         self.assertIn('id="newrole"',page.text)
+        self.assertEqual(page.text.count("/assets/frame.svg?v=" + app.VERSION), 2)
+        icon = self.client.get("/assets/frame.svg")
+        self.assertEqual(icon.status_code, 200)
+        self.assertIn("<svg", icon.text)
 
     def test_roles(self):
         self.assertEqual(self.client.post("/setup", headers={"x-frame":"login"}, json=self.credentials).status_code,403)

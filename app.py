@@ -289,7 +289,7 @@ def show():
 
 @app.get("/assets/{name}")
 def assets(name: str):
-    if name not in ("admin.js", "show.js", "style.css", "logo.css"):
+    if name not in ("admin.js", "show.js", "style.css", "logo.css", "frame.svg"):
         raise HTTPException(404)
     return FileResponse(ROOT / "web" / name)
 
