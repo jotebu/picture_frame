@@ -106,3 +106,45 @@ progress{accent-color:var(--action);height:12px;width:100%}
 #dropZone small{display:block;font-weight:400;margin-top:3px}
 #dropZone.dragging{background:var(--action);border-color:var(--action);color:var(--inverse)}
 #dropZone.dragging small{color:inherit}
+
+/* Only the media grid scrolls. Login, upload-only accounts and settings keep their normal layout. */
+body:has(main:not([hidden]) #library:not([hidden]) #panel:not([hidden]) #gallery>article){
+  display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:100%;
+  height:100vh;height:100dvh;min-height:0;
+}
+body:has(main:not([hidden]) #library:not([hidden]) #panel:not([hidden]) #gallery>article)>header{width:100%}
+main:not([hidden]):has(#library:not([hidden]) #panel:not([hidden]) #gallery>article){
+  display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:100%;min-height:0
+}
+#library:has(#panel:not([hidden]) #gallery>article){
+  display:grid;grid-template-rows:auto auto auto minmax(0,1fr);grid-template-columns:100%;
+  width:100%;min-height:0;margin-block:0
+}
+#panel:has(#gallery>article){display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:100%;min-height:0}
+#gallery:not(:empty){
+  min-height:0;overflow-y:auto;overscroll-behavior-y:contain;align-content:start;
+  grid-auto-rows:max-content;scrollbar-color:var(--mark) transparent;scrollbar-width:thin;
+  padding:2px 8px 4px 2px
+}
+#gallery:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+@media(max-height:820px){
+  body:has(#library:not([hidden]) #gallery>article)>header{padding-block:10px}
+  main:has(#library:not([hidden]) #gallery>article){margin-top:0}
+  #library:has(#gallery>article){padding-block:14px}
+  #library:has(#gallery>article) #dropZone{margin-top:8px;padding-block:9px}
+  #library:has(#gallery>article) .librarySpace{margin:8px 0 0}
+  #panel:has(#gallery>article){margin-top:5px;padding-top:6px}
+  #gallery:not(:empty){margin-top:6px}
+  #library:not([hidden])~footer{padding-block:8px}
+}
+@media(max-height:560px){
+  body:has(#library:not([hidden]) #gallery>article)>header{grid-template-columns:1fr 1fr;padding-block:4px}
+  body:has(#library:not([hidden]) #gallery>article) h1,#library:has(#gallery>article) #mediaTitle,
+  #library:has(#gallery>article) #dropZone small{display:none}
+  #library:has(#gallery>article){padding-block:6px}
+  #library:has(#gallery>article) #dropZone{margin:0;padding:4px;gap:4px}
+  #library:has(#gallery>article) .librarySpace{display:flex;align-items:center;gap:10px;margin-top:3px}
+  .librarySpace .row{flex-wrap:nowrap;white-space:nowrap}
+  .librarySpace progress{min-width:0;flex:1}
+  #library:not([hidden])~footer{padding-block:2px}
+}

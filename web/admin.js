@@ -175,6 +175,7 @@ async function refresh(full=false) {
   if (hash===stamp) return
   stamp=hash
   observer.disconnect()
+  const scrollTop=$('gallery').scrollTop
   $('gallery').replaceChildren()
   $('count').textContent=order.length?order.length+' Medien · Reihenfolge mit Pfeilen ändern':'Noch keine Medien. JPG, PNG, WebP, MP4 oder MOV hinzufügen.'
   order.forEach((name,i)=>{
@@ -204,6 +205,7 @@ async function refresh(full=false) {
     $('gallery').append(card)
     if (!['pending','error'].includes(data.videos[name])) observer.observe(img)
   })
+  $('gallery').scrollTop=scrollTop
 }
 $('login').onsubmit=run(async()=>{
   const credentials={username:$('username').value.trim(),password:$('pass').value}
