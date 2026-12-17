@@ -1,3 +1,13 @@
+// The TV crest and the first decoded frame appear together beneath the splash.
+let splash=document.getElementById('boot')
+let emptyTimer
+function revealPlayer(){
+  if(!splash) return
+  const cover=splash
+  splash=null
+  cover.classList.add('done')
+  setTimeout(()=>cover.remove(),1000)
+}
 const stage = document.querySelector('main')
 const screenBox=document.querySelector('#screen')
 const logoBox=document.querySelector('#logo')
@@ -108,6 +118,7 @@ function swap(next,s) {
   slide.append(slide.matte,slide.frame)
   layout(slide,s)
   stage.append(slide)
+  revealPlayer()
   animatePhoto(next,s)
   if (!old) return
   if (old.media.tagName==='VIDEO') old.media.pause()
@@ -160,6 +171,7 @@ async function tick() {
   }
   const order=s.order
   if (!order.length) {
+    if(splash && !emptyTimer) emptyTimer=setTimeout(revealPlayer,2500)
     motion?.cancel()
     motion=null
     videoEndedAt=null
@@ -174,6 +186,7 @@ async function tick() {
     queue=[]
     bad.clear()
   }
+  if(emptyTimer){clearTimeout(emptyTimer);emptyTimer=null}
   const now=Date.now()
   const changed=order.includes(current) && images[current]!==signature
   if (!changed && order.includes(current)) {
@@ -212,7 +225,12 @@ async function tick() {
     return
   }
 }
+let bootDecoded=false
 async function loop() {
+  if(splash && !bootDecoded){
+    bootDecoded=true
+    await Promise.race([splash.querySelector('img').decode().catch(()=>{}),new Promise(r=>setTimeout(r,2500))])
+  }
   try { await tick() } catch (error) { console.warn(error) }
   setTimeout(loop,400)
 }

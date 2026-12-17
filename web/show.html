@@ -6,4 +6,15 @@
 .frame{margin:auto}
 .matte{width:100%;height:100%}
 main img,main video{position:absolute;inset:0;width:100%;height:100%;image-orientation:from-image}
-main{background:inherit}</style><div id="screen" class="logo-screen"><main></main><div id="logo" class="logo-plate"></div></div><script src="/assets/show.js"></script></html>
+main{background:inherit}
+#boot{position:fixed;inset:0;z-index:10;background:#020e37;display:grid;place-items:center;pointer-events:none}
+#boot>div{position:relative;width:min(100vw,177.6833vh);aspect-ratio:1672/941}
+#boot img{display:block;width:100%;height:auto}
+#boot i{position:absolute;top:78.15%;left:50%;width:2.49%;aspect-ratio:1;border-radius:50%;
+  transform:translate(-50%,-50%);background:#00eff7;animation:pulse 1.5s ease-in-out infinite}
+#boot i:first-of-type{left:46.05%}
+#boot i:nth-of-type(2){animation-delay:-1s}
+#boot i:last-of-type{left:53.95%;animation-delay:-.5s}
+@keyframes pulse{0%,100%{background:#007fab}33%{background:#02f6fd}}
+#boot.done{opacity:0;transition:opacity .85s ease-in-out}
+</style><div id="boot" aria-hidden="true"><div><img src="/assets/boot.png" alt=""><i></i><i></i><i></i></div></div><div id="screen" class="logo-screen"><main></main><div id="logo" class="logo-plate"></div></div><script src="/assets/show.js"></script></html>

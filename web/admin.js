@@ -140,7 +140,7 @@ async function refresh(full=false) {
   const identity=await api('/me')
   if(!session||session!==token) return
   role=identity.role
-  $('device').textContent=identity.hostname+' / v'+identity.version+' / by Andy Zwoyczyk'
+  $('device').textContent='v'+identity.version+' / by Andy Zwoyczyk'
   bar('library',identity.storage)
   $('identity').textContent=identity.username
   $('account').hidden=false

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Bilderrahmen
+Description=Bilderrahmen • Startbild B
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/picture-frame
+ScriptFile=/usr/share/plymouth/themes/picture-frame/picture-frame.script

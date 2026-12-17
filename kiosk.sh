@@ -1,5 +1,8 @@
 #!/bin/bash
 set -eu
+if [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+    GDK_BACKEND=wayland python3 /opt/picture-frame/current/deploy/boot-cover.py &
+fi
 until curl -fsS --max-time 3 http://127.0.0.1:8080/health >/dev/null; do sleep 2; done
 # This profile is exclusively for the local, login-free player.
 umask 077

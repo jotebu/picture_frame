@@ -1,0 +1,27 @@
+Window.SetBackgroundTopColor(0.008, 0.055, 0.216);
+Window.SetBackgroundBottomColor(0.008, 0.055, 0.216);
+art = Image("boot.png");
+scale = Window.GetWidth() / art.GetWidth();
+if (art.GetHeight() * scale > Window.GetHeight())
+    scale = Window.GetHeight() / art.GetHeight();
+w = Math.Int(art.GetWidth() * scale);
+h = Math.Int(art.GetHeight() * scale);
+x = Math.Int((Window.GetWidth() - w) / 2);
+y = Math.Int((Window.GetHeight() - h) / 2);
+background = Sprite(art.Scale(w, h));
+background.SetPosition(x, y, 0);
+source = Image("dot.png");
+dot = source.Scale(w * 0.024, w * 0.024);
+for (i = 0; i < 3; i++)
+{
+    dots[i] = Sprite(dot);
+    dots[i].SetPosition(x + w * (0.4485 + i * 0.0395), y + h * 0.7815 - dot.GetHeight()/2, 1);
+}
+phase = 0;
+fun refresh()
+{
+    global.phase += 0.1;
+    for (i = 0; i < 3; i++)
+        global.dots[i].SetOpacity(0.5 + 0.5 * Math.Sin(global.phase - i * 2.094));
+}
+Plymouth.SetRefreshFunction(refresh);

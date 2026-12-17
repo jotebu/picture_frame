@@ -101,6 +101,12 @@ class FrameTests(unittest.TestCase):
         icon = self.client.get("/assets/frame.svg")
         self.assertEqual(icon.status_code, 200)
         self.assertIn("<svg", icon.text)
+        splash = self.client.get("/assets/boot.png")
+        self.assertEqual(splash.status_code, 200)
+        with Image.open(io.BytesIO(splash.content)) as art:
+            self.assertEqual(art.size, (1672, 941))
+            art.verify()
+        self.assertIn("/assets/boot.png", self.client.get("/show", headers=self.auth).text)
 
     def test_roles(self):
         self.assertEqual(self.client.post("/setup", headers={"x-frame":"login"}, json=self.credentials).status_code,403)

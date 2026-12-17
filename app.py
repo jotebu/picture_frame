@@ -289,7 +289,7 @@ def show():
 
 @app.get("/assets/{name}")
 def assets(name: str):
-    if name not in ("admin.js", "show.js", "style.css", "logo.css", "frame.svg"):
+    if name not in ("admin.js", "show.js", "style.css", "logo.css", "frame.svg", "boot.png"):
         raise HTTPException(404)
     return FileResponse(ROOT / "web" / name)
 
@@ -430,8 +430,19 @@ def logout(request: Request):
         sessions.pop(request.headers["x-frame"], None)
 
 
+last_player_poll = 0.0
+
+
+@app.get("/boot-status", dependencies=[Depends(display)])
+def boot_status():
+    return last_player_poll
+
+
 @app.get("/state", dependencies=[Depends(display)])
-def state():
+def state(request: Request):
+    global last_player_poll
+    if request.client.host == "127.0.0.1":
+        last_player_poll = time.monotonic()
     return catalog()
 
 

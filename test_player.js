@@ -16,7 +16,7 @@ async function verifyPlayer(source) {
     animate(){this.animated=true;return {cancel(){}}}
   }
   const logoBox={dataset:{},replaceChildren(el){this.lastChild=el}}
-  const doc={querySelector:s=>s==='#logo'?logoBox:stage,body:{style:{}},createElement:tag=>new Media(tag)}
+  const doc={getElementById:()=>null,querySelector:s=>s==='#logo'?logoBox:stage,body:{style:{}},createElement:tag=>new Media(tag)}
   const settings={backdrop:'soft',blur:40,dim:50,feather:7,order:['a.jpg','b.mov','broken.jpg','c.png'],seconds:5,rotation:90,motion:true,transition:'fade',duration:500,fit:'contain',gap:0}
   const state={logo:{revision:'original',corner:'tr'},settings,images:{'a.jpg':'1','b.mov':'1','broken.jpg':'1','c.png':'1'},videos:{'b.mov':'ready'},version:'1'}
   const fetch=async()=>({ok:true,json:async()=>state})
@@ -81,7 +81,12 @@ async function verifyTiming(source){
     removeAttribute(){}
     animate(frames,options){animations.push({frames,options});return {cancel(){},pause(){}}}
   }
-  const doc={createElement:()=>new Photo(),querySelector:s=>s==='#logo'?{dataset:{}}:stage,body:{style:{}}}
+  let reveals=0
+  const cover={classList:{add(name){
+    assert(name==='done' && stage.lastChild?.media.src.includes('a.jpg'),'splash fades with first frame in place')
+    reveals++
+  }}}
+  const doc={getElementById:id=>id==='boot'?cover:null,createElement:()=>new Photo(),querySelector:s=>s==='#logo'?{dataset:{}}:stage,body:{style:{}}}
   const settings={order:['a.jpg','b.jpg'],seconds:3,rotation:0,motion:false,transition:'fade',duration:1500,fit:'contain',gap:5}
   const state={settings,images:{'a.jpg':'1','b.jpg':'1'},videos:{},version:'1'}
   const fetch=async()=>({ok:true,json:async()=>state})
@@ -111,6 +116,7 @@ async function verifyTiming(source){
   clock+=3000
   await tick()
   assert(visible()==='a.jpg','zero gap')
+  assert(reveals===1,'splash only once')
   assert(stage.style.background!=='#000','random never requests black')
   return checks
 }

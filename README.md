@@ -1,6 +1,25 @@
-# picture_frame · 1.1.12
+# picture_frame · 1.2.0
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## Startbild B ab Version 1.2.0
+
+Das feste Startbild mit den blauen Lichtwellen liegt lokal unter `web/boot.png`. Es benötigt keine Verbindung zum Internet. Im Dashboard gibt es dafür keine Einstellungen.
+
+Bei einer Neuinstallation richtet der Installer das Startbild ein. Bei vorhandenen Geräten zuerst das Dashboard-Update installieren, dann einmal per SSH auf dem Pi ausführen und die Fertigmeldung abwarten.
+
+```bash
+sudo bash /opt/picture-frame/current/install-splash.sh && sudo reboot
+```
+
+Während der Einrichtung werden Pakete installiert und die initramfs-Dateien neu erstellt. Stromversorgung bis zum Abschluss sicherstellen. Der Installer sichert die Bootparameter und den Namen des bisherigen Plymouth-Themas unter `/var/backups/picture-frame-splash`. Für verschlüsselte Systeme mit Einträgen in crypttab ist das Skript nicht vorgesehen.
+
+- Ab der frühen Kernelanzeige ist eine farbreduzierte Fassung in Full HD vorgesehen. Der Pi skaliert das frühe Bild nicht. Je nach Monitor erscheinen anfangs Ränder oder ein mittiger Ausschnitt. Firmware, HDMI-Synchronisation und Auflösungswechsel können vorübergehend sichtbar bleiben.
+- Plymouth zeigt das Motiv mit animierten Ladepunkten. Ein temporäres Wayland-Fenster überbrückt den Kioskstart. Es schließt sich beim ersten lokalen Playerabruf oder nach spätestens 60 Sekunden.
+- Der Player blendet zum ersten geladenen Medium über. Ohne Medien blendet er nach 2,5 Sekunden zur leeren Anzeige über. Die Drehung der Diashow betrifft nur die Wiedergabe. Der Bootscreen ist für Querformat ausgelegt.
+- Das Dashboard-Update allein aktualisiert den Player. Es verändert die Bootpartition nicht.
+
+Um die frühere Bootkonfiguration wiederherzustellen, `sudo bash /opt/picture-frame/current/install-splash.sh --restore` ausführen und neu starten. Die Wiederherstellung bricht ab, falls die Bootparameter inzwischen anderweitig verändert wurden. Kiosk und Player behalten das Motiv.
 
 ## Update bei veralteter Versionsanzeige
 
