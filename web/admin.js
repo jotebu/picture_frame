@@ -246,7 +246,7 @@ async function uploadFiles(files){
   if(!files.length) return notice('Bitte einzelne Dateien auswählen.')
   const session=token, errors=[], added=new Set()
   const extensions=$('files').accept.split(',')
-  zone.disabled=$('choose').disabled=true
+  zone.disabled=true
   try {
     for(const [i,file] of files.entries()){
       if(session!==token) return
@@ -267,7 +267,7 @@ async function uploadFiles(files){
     if(errors.length) alert(errors.join('\n'))
     else notice(added.size?'Upload abgeschlossen':'Keine Dateien hochgeladen')
   } catch(err){notice(err.message)}
-  finally {zone.disabled=$('choose').disabled=false}
+  finally {zone.disabled=false}
 }
 function backgroundControls(){
   for(const key of ['blur','dim','feather']){
@@ -418,7 +418,6 @@ for(const b of document.querySelectorAll('[data-page]')) b.onclick=()=>{
   else location.hash=b.dataset.page
 }
 window.addEventListener('hashchange',showPage)
-$('choose').onclick=()=>$('files').click()
 document.addEventListener('click',e=>{if(!$('account').contains(e.target)) $('account').open=false})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('account').open) $('account').open=false;else if(role==='admin') location.hash='library'}})
 const colorPreference=window.matchMedia('(prefers-color-scheme: light)')

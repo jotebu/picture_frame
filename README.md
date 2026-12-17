@@ -1,4 +1,4 @@
-# picture_frame · 1.1.4
+# picture_frame · 1.1.5
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -41,7 +41,7 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 1. Im selben Netz `http://bilderrahmen.local:8080` oder `http://IP-DES-PI:8080` öffnen. Den tatsächlichen Namen zeigt die Installation, die IP liefert `hostname -I`.
 2. Einrichtungscode, frei gewählten Admin-Namen und Passwort eingeben. Den Code kann man vor der Einrichtung mit `sudo cat /var/lib/picture-frame/setup-code` nachlesen. Nach erfolgreicher Anlage wird er gelöscht.
 3. Benutzernamen bestehen aus 2 bis 32 Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich. Mit Buchstabe oder Ziffer beginnen. Passwortlänge 12 bis 100 Zeichen.
-4. Über **Medien hinzufügen** mehrere Dateien auswählen. Die Uploads laufen nacheinander. Videos werden anschließend automatisch vorbereitet.
+4. Dateien auf die gestrichelte Fläche ziehen oder diese zur Dateiauswahl antippen. Die Uploads laufen nacheinander. Videos werden anschließend automatisch vorbereitet.
 
 **Netzwerkgrenze** Das Dashboard verwendet HTTP ohne Transportverschlüsselung. Nur in einem vertrauenswürdigen, abgeschotteten LAN verwenden. Keine Portweiterleitung ins Internet. Für entfernten Zugriff VPN oder HTTPS mit einem geeigneten Reverse Proxy einsetzen. Das lokale Display vertraut ausschließlich auf die Loopback-Verbindung mit dem lokalen Host-Header. Port 8080 nicht über einen Proxy unter diesem Host-Header weiterreichen.
 
