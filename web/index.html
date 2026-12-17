@@ -41,9 +41,9 @@
 <label>Drehung<select id="rotation"><option value="0">0° · Querformat</option><option value="90">90° · Hochformat</option><option value="180">180° · Querformat</option><option value="270">270° · Hochformat</option></select></label>
 <label>Bildanpassung<select id="fit"><option value="contain">Vollständig anzeigen</option><option value="cover">Bildschirm füllen</option></select></label>
 <label>Fotohintergrund<select id="backdrop"><option value="soft">C · Unscharf mit weichen Rändern</option><option value="solid">Einfarbig</option></select></label>
-<label>Unschärfe <output id="blurValue"></output><input type="range" min="0" max="100" id="blur"></label>
-<label>Abdunklung <output id="dimValue"></output><input type="range" min="0" max="100" id="dim"></label>
-<label>Weiche Ränder <output id="featherValue"></output><input type="range" min="0" max="25" id="feather"></label>
+<label>Unschärfe <span class="rangeValue" id="blurValue"></span><input type="range" min="0" max="100" id="blur"></label>
+<label>Abdunklung <span class="rangeValue" id="dimValue"></span><input type="range" min="0" max="100" id="dim"></label>
+<label>Weiche Ränder <span class="rangeValue" id="featherValue"></span><input type="range" min="0" max="25" id="feather"></label>
 <label>Grundfarbe<input type="color" id="background"></label>
 <label>Wiedergabe<select id="shuffle"><option value="false">Listenreihenfolge</option><option value="true">Zufällig</option></select></label>
 <label>Übergang<select id="transition"><option value="fade">Überblenden</option><option value="cut">Direkter Wechsel</option><option value="left">Schieben nach links</option><option value="up">Schieben nach oben</option><option value="zoom">Zoom</option><option value="wipe">Wischen</option><option value="black">Über Schwarz</option><option value="random">Zufall</option></select></label>

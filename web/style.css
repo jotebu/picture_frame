@@ -38,6 +38,7 @@ article button{padding:7px 12px;margin-right:5px}article button:last-child{float
 #network form,#members form{border-top:1px solid var(--edge);padding-top:20px;margin-top:20px}
 #profiles .row,#users .row{padding:10px 0;border-bottom:1px solid var(--edge)}
 #system button,#changeKey button{margin-top:8px}#wifiMessage{color:var(--action)}
+.rangeValue{display:inline;margin-left:.3em;color:var(--action);font-variant-numeric:tabular-nums;white-space:nowrap}
 output{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--base);padding:14px 22px;border-radius:12px;width:max-content;max-width:92vw;overflow-wrap:anywhere;z-index:4}
 
 a{color:var(--action)}
