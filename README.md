@@ -1,4 +1,4 @@
-# picture_frame · 1.1.8
+# picture_frame · 1.1.9
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -109,7 +109,7 @@ Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wäh
 
 Die Mediathek zeigt beiden Rollen die nutzbare Kapazität des lokalen Dateisystems. Systemdateien und temporäre Videokopien zählen bei der Belegung mit. Das Backend begrenzt Medien auf eine Gesamtbelegung von 90 % des Dateisystems. Externe Schreibvorgänge sind von dieser Anwendung unabhängig. Während einer Umwandlung wird Platz für Video und Vorschau vorübergehend reserviert.
 
-Unter **Gerät** erscheinen CPU-Auslastung, RAM, Speicher, Betriebszeit, Temperatur, Lüfterdrehzahl und Netzwerkstatus. Die CPU-Anzeige braucht zwei Messungen. Der Pi prüft bei Programmstart und alle sechs Stunden die VERSION auf GitHub. Bei Verbindungsfehlern versucht er es nach 15 Minuten erneut. Eine neuere Version wird mit einem roten Punkt gemeldet.
+Unter **Gerät** erscheinen CPU-Auslastung, RAM, Speicher, Betriebszeit, Temperatur, Lüfterdrehzahl und Netzwerkstatus. Die CPU-Anzeige braucht zwei Messungen. Beim Start, alle sechs Stunden und bei jedem Klick auf den Update-Button ermittelt der Pi mit `git ls-remote` den aktuellen Commit von `main` und liest `VERSION` direkt aus diesem Commit. Zwischenversionen sind nicht erforderlich. Bei Verbindungsfehlern versucht er es nach 15 Minuten erneut. Eine neuere Version wird mit einem roten Punkt gemeldet.
 
 ### Automatische Kühlung für den Raspberry Pi 5
 

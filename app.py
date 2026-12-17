@@ -658,7 +658,7 @@ def system(action: str, data: Login, request: Request):
     if action == "update":
         result = check_version()
         if result["newer"] is None:
-            raise HTTPException(503, "GitHub nicht erreichbar oder Versionsangabe ungültig.")
+            raise HTTPException(503, "Git-Stand oder Versionsnummer konnte nicht geprüft werden. Bitte erneut versuchen.")
         if not result["newer"]:
             return {"ok": True, "current": True, "version": VERSION}
     with lock:
@@ -817,11 +817,21 @@ def version_number(value):
 
 
 def remote_version():
-    # Keep the dashboard check independent of cached responses for main/VERSION.
-    nonce = secrets.token_hex(12)
+    # Resolve the branch through the same Git remote used by update.sh.
+    # A cached VERSION from another commit cannot satisfy this request.
+    try:
+        result = subprocess.run(
+            ["git", "ls-remote", "--exit-code", "https://github.com/jotebu/picture_frame.git",
+             "refs/heads/main"], cwd="/", env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            capture_output=True, text=True, timeout=12, check=True)
+        sha, ref = result.stdout.split()
+        if ref != "refs/heads/main" or not re.fullmatch(r"[a-f0-9]{40}", sha):
+            return None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
     urls = (
-        "https://raw.githubusercontent.com/jotebu/picture_frame/main/VERSION?check=" + nonce,
-        "https://api.github.com/repos/jotebu/picture_frame/contents/VERSION?ref=main&check=" + nonce,
+        f"https://raw.githubusercontent.com/jotebu/picture_frame/{sha}/VERSION",
+        f"https://api.github.com/repos/jotebu/picture_frame/contents/VERSION?ref={sha}",
     )
     for url in urls:
         try:

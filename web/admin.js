@@ -162,7 +162,9 @@ async function refresh(full=false) {
     data.temperature!=null?'CPU '+data.temperature.toLocaleString('de-DE')+' °C':'',
     data.rpm!=null?'Lüfter '+data.rpm.toLocaleString('de-DE')+' U/min':''].filter(Boolean).join(' · ')
   renderUsers(data.users,identity.username)
-  $('status').textContent=localUpdateMessage||data.update
+  if(data.release?.newer && localUpdateMessage.startsWith('Keine neue Version')) localUpdateMessage=''
+  const stale=data.release?.newer && data.update?.startsWith('Keine neue Version')
+  $('status').textContent=localUpdateMessage||(stale?'':data.update)
   renderRelease(data.release)
   if (full) {
     $('hostname').value=data.hostname
@@ -532,7 +534,7 @@ function renderRelease(info){
   $('versionCheck').classList.toggle('available',available)
   const checked=info?.checked?new Date(info.checked*1000).toLocaleString('de-DE'):''
   $('versionCheck').textContent=(!checked?'Versionsprüfung läuft …':
-    available?'Version '+info.latest+' verfügbar':info.newer===false?'Software ist aktuell':'GitHub nicht erreichbar')+
+    available?'Version '+info.latest+' verfügbar':info.newer===false?'Software ist aktuell · '+info.latest:'Versionsprüfung fehlgeschlagen')+
     (checked?' · '+checked:'')
 }
 function bar(id,item){
@@ -595,6 +597,7 @@ async function startUpdate(){
   if(updating)return
   updating=true
   localUpdateMessage=''
+  $('status').textContent=''
   $('updateButton').disabled=true
   $('updateText').textContent='Suche nach neuer Version …'
   $('updateBox').showModal()
@@ -603,7 +606,7 @@ async function startUpdate(){
     const response=await api('/system/update','POST',{password:''})
     if(response.current){
       localUpdateMessage='Keine neue Version verfügbar. Version '+response.version+' ist installiert.'
-      renderRelease({newer:false,checked:Date.now()/1000})
+      renderRelease({newer:false,latest:response.version,checked:Date.now()/1000})
       return
     }
     const until=Date.now()+620000

@@ -178,18 +178,35 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(self.client.post("/me/password",json=payload).status_code,401)
 
     def test_version_refresh(self):
-        with patch.object(app, "VERSION", "1.1.3"), patch.object(
-            app.urllib.request, "urlopen",
-            side_effect=[io.BytesIO(b"1.1.3"), io.BytesIO(b"1.1.5\n"), OSError(),
-                         io.BytesIO(b"1.1.6"), io.BytesIO(b"1.1.2"), io.BytesIO(b"invalid")]
-        ) as fetch:
-            self.assertEqual(app.remote_version(), "1.1.3")
-            self.assertEqual(app.remote_version(), "1.1.5")
-            self.assertNotEqual(fetch.call_args_list[0].args[0].full_url,
-                                fetch.call_args_list[1].args[0].full_url)
+        def head(char):
+            return SimpleNamespace(stdout=char * 40 + "\trefs/heads/main\n")
+
+        with patch.object(app, "VERSION", "1.1.6"), patch.object(
+            app.subprocess, "run", side_effect=[head("a"), head("b"), head("c"), head("d"),
+                                               head("x"), subprocess.TimeoutExpired("git", 12)]
+        ), patch.object(app.urllib.request, "urlopen", side_effect=[
+            io.BytesIO(b"1.1.6"), io.BytesIO(b"1.1.8\n"), OSError(), io.BytesIO(b"1.1.9"),
+            io.BytesIO(b"1.1.2"), io.BytesIO(b"invalid")
+        ]) as fetch:
             self.assertEqual(app.remote_version(), "1.1.6")
-            self.assertEqual(fetch.call_args.args[0].host, "api.github.com")
+            self.assertEqual(app.remote_version(), "1.1.8")
+            self.assertIn("/" + "b" * 40 + "/VERSION", fetch.call_args.args[0].full_url)
+            self.assertEqual(app.remote_version(), "1.1.9")
+            self.assertTrue(fetch.call_args.args[0].full_url.endswith("?ref=" + "c" * 40))
             self.assertIsNone(app.remote_version())
+            self.assertIsNone(app.remote_version())
+            self.assertIsNone(app.remote_version())
+            self.assertEqual(fetch.call_count, 6)
+
+    def test_update_jump(self):
+        with patch.object(app, "VERSION", "1.1.6"), patch.object(app, "release_info", {}), \
+                patch.object(app, "remote_version", return_value="1.1.8"), \
+                patch.object(app.subprocess, "run") as call:
+            response = self.client.post("/system/update", headers=self.auth, json={"password":""})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("previous_job", response.json())
+            call.assert_called_once()
+            self.assertEqual(call.call_args.args[0][-1], "update")
 
     def test_no_update(self):
         self.assertGreater(app.version_number("1.0.10"),app.version_number("1.0.9"))
