@@ -82,7 +82,14 @@ progress{accent-color:var(--action);height:12px;width:100%}
 .deviceBlock{margin-top:20px;padding-top:18px;border-top:1px solid var(--edge)}
 .lineForm{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
 .lineForm label{flex:1 1 220px}.lineForm input,.lineForm select{margin-bottom:0}
-#connections p{margin:5px 0}
+.devicePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.devicePair>*{min-width:0}
+#connections p{margin:0}
+#fanNote:empty{display:none}
+#system .devicePair button{margin:0;min-height:46px}
+.devicePair .lineForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+@media(max-width:820px){.devicePair .lineForm{grid-template-columns:1fr}}
+@media(max-width:570px){.devicePair{grid-template-columns:1fr}#connections{gap:4px}}
 .hasUpdate{position:relative}
 .hasUpdate::after{content:"";position:absolute;right:3px;top:3px;width:10px;height:10px;background:#fa4057;border:2px solid var(--base);border-radius:50%}
 #versionCheck.available{color:var(--action);font-weight:600}

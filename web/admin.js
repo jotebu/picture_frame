@@ -555,7 +555,7 @@ function renderFan(fan){
     !fan.installed?'Einmal per SSH einrichten mit sudo bash /opt/picture-frame/current/install-fan.sh':
     fan.profile==='custom'?'Eigene Lüfterkonfiguration erkannt. Bestehende Werte bleiben erhalten.':
     fan.pending?'Profil gespeichert. Wirksam nach dem nächsten Neustart.':
-    'Aktiv ab '+({quiet:55,standard:50,performance:43})[fan.profile]+' °C · Änderungen gelten nach einem Neustart.'
+    ''
 }
 async function refreshDevice(){
   if(deviceBusy||role!=='admin'||$('system').hidden||document.hidden||updating)return
@@ -572,7 +572,7 @@ async function refreshDevice(){
     const n=d.uptime
     $('uptime').textContent=Math.floor(n/86400)+' T · '+[Math.floor(n/3600)%24,Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,'0')).join(':')
     $('connections').replaceChildren()
-    for(const net of d.network){
+    for(const net of [...d.network].sort((a,b)=>a.name.localeCompare(b.name))){
       const p=document.createElement('p')
       p.textContent=[net.name==='eth0'?'LAN':'WLAN',net.connected?'Verbunden':'Getrennt',net.ssid,
         net.ips.join(', '),net.signal==null?'':net.signal+' % Signal'].filter(Boolean).join(' · ')

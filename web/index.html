@@ -108,13 +108,14 @@
 <div><h3>Betriebszeit</h3><p id="uptime">–</p></div>
 </div>
 <p id="metricError" role="status"></p>
-<h3>Netzwerkstatus</h3><div id="connections"></div>
-<form id="fanForm" class="deviceBlock"><h3>Automatische Lüftersteuerung</h3>
-<p>Der Pi 5 erhöht die Drehzahl bei steigender Temperatur automatisch. Volle Leistung spätestens ab 75 °C.</p>
-<div class="lineForm"><label>Profil<select id="fanMode"><option value="quiet">Leise</option><option value="standard">Standard</option><option value="performance">Leistung</option></select></label>
+<h3>Netzwerkstatus</h3><div id="connections" class="devicePair"></div>
+<div class="devicePair deviceBlock">
+<form id="fanForm">
+<div class="lineForm"><label>Lüftersteuerung<select id="fanMode"><option value="quiet">Leise</option><option value="standard">Standard</option><option value="performance">Leistung</option></select></label>
 <button id="fanSave" disabled>Profil speichern</button></div>
 <p id="fanNote" role="status"></p></form>
-<div class="lineForm deviceBlock"><label>Gerätename<input id="hostname" maxlength="15"></label><button data-action="hostname">Namen ändern</button></div>
+<div class="lineForm"><label>Gerätename<input id="hostname" maxlength="15"></label><button data-action="hostname">Namen ändern</button></div>
+</div>
 <div class="deviceBlock"><h3>Software</h3><p id="versionCheck"></p>
 <p id="status" role="status"></p>
 <div class="row"><button id="updateButton" class="primary" data-action="update">GitHub-Update starten</button><button data-action="reboot">Neu starten</button></div></div>
