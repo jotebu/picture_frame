@@ -1,0 +1,9 @@
+[Unit]
+Description=Update picture_frame from GitHub
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/picture-frame/current/update.sh
+TimeoutStartSec=10min
+RuntimeDirectory=picture-frame-update
+RuntimeDirectoryPreserve=yes

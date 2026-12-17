@@ -1,0 +1,87 @@
+import io
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+import app
+
+
+class FrameTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        base = Path(cls.tmp.name)
+        app.DATA = base
+        app.CONFIG = base / "settings.json"
+        app.AUTH = base / "auth.json"
+        app.MEDIA = base / "bilder"
+        app.MEDIA.mkdir()
+        app.CACHE = base / "cache"
+        app.set_password("test-only-secret")
+        cls.client = TestClient(app.app)
+        cls.client.__enter__()
+        token = cls.client.post("/login", headers={"x-frame": "login"},
+                                json={"password": "test-only-secret"}).json()["token"]
+        cls.auth = {"x-frame": token}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.__exit__(None, None, None)
+        cls.tmp.cleanup()
+
+    def test_auth(self):
+        for url in ("/state", "/manage", "/image/x.jpg", "/show"):
+            self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.post("/system/reboot", json={"password": ""}).status_code, 401)
+
+    def test_upload(self):
+        for ext, fmt in app.TYPES.items():
+            buf = io.BytesIO()
+            Image.new("RGB", (50, 20)).save(buf, fmt)
+            url = "/image/foo" + ext
+            self.assertEqual(self.client.put(url, headers=self.auth, content=buf.getvalue()).status_code, 200)
+            self.assertEqual(self.client.get(url, headers=self.auth).content, buf.getvalue())
+            self.assertEqual(self.client.get("/preview/foo" + ext, headers=self.auth).status_code, 200)
+            self.assertEqual(self.client.delete(url, headers=self.auth).status_code, 200)
+        for name in ("bad.jpg", "bad.html", ".hidden.jpg"):
+            self.assertEqual(self.client.put("/image/" + name, content=b"bad", headers=self.auth).status_code, 400)
+
+    def test_folder(self):
+        path = app.MEDIA / "neu.jpg"
+        path.write_bytes(b"partial")
+        key = app.catalog()["images"][path.name]
+        path.write_bytes(b"longer-content")
+        self.assertNotEqual(app.catalog()["images"][path.name], key)
+        path.unlink()
+        self.assertNotIn(path.name, app.catalog()["images"])
+        path.symlink_to(app.AUTH)
+        self.assertEqual(self.client.get("/image/neu.jpg", headers=self.auth).status_code, 403)
+        path.unlink()
+
+    def test_config(self):
+        settings = {"seconds": 9, "rotation": 270, "motion": True, "transition": "wipe"}
+        self.assertEqual(self.client.put("/settings", headers=self.auth, json=settings).status_code, 200)
+        self.assertEqual(app.catalog()["settings"]["rotation"], 270)
+        for data in ({"seconds": 0}, {"rotation": 10}, {"duration": 9000}, {"background": "red"}):
+            self.assertGreaterEqual(self.client.put("/settings", headers=self.auth, json=data).status_code, 400)
+
+    def test_video(self):
+        source = app.DATA / "phone.mov"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=size=120x240:duration=1",
+                        "-c:v", "libx264", str(source)], check=True)
+        self.assertEqual(self.client.put("/image/phone.mov", headers=self.auth,
+                                         content=source.read_bytes()).status_code, 200)
+        for _ in range(30):
+            if app.catalog(True)["videos"]["phone.mov"] != "pending":
+                break
+            time.sleep(1)
+        self.assertEqual(app.catalog()["videos"]["phone.mov"], "ready")
+        self.assertIn("phone.mov", app.catalog()["settings"]["order"])
+        self.assertEqual(self.client.get("/preview/phone.mov", headers=self.auth).status_code, 200)
+        self.assertEqual(self.client.get("/image/phone.mov", headers=self.auth).headers["content-type"], "video/mp4")

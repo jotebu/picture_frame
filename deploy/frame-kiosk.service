@@ -1,0 +1,8 @@
+[Unit]
+Description=picture_frame Chromium
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/bin/bash /opt/picture-frame/current/kiosk.sh
+Restart=always
+RestartSec=4
