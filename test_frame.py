@@ -240,7 +240,8 @@ class FrameTests(unittest.TestCase):
         settings = {"seconds": 9, "rotation": 270, "motion": True, "transition": "wipe"}
         self.assertEqual(self.client.put("/settings", headers=self.auth, json=settings).status_code, 200)
         self.assertEqual(app.catalog()["settings"]["rotation"], 270)
-        for data in ({"seconds": 0}, {"rotation": 10}, {"duration": 9000}, {"background": "red"}):
+        for data in ({"resolution": "4k"}, {"blur": 101}, {"dim": -1}, {"feather": 26},
+                     {"seconds": 0}, {"rotation": 10}, {"duration": 9000}, {"background": "red"}):
             self.assertGreaterEqual(self.client.put("/settings", headers=self.auth, json=data).status_code, 400)
 
     def test_video(self):
@@ -257,3 +258,28 @@ class FrameTests(unittest.TestCase):
         self.assertIn("phone.mov", app.catalog()["settings"]["order"])
         self.assertEqual(self.client.get("/preview/phone.mov", headers=self.auth).status_code, 200)
         self.assertEqual(self.client.get("/image/phone.mov", headers=self.auth).headers["content-type"], "video/mp4")
+
+
+class HdmiTests(unittest.TestCase):
+    def test_output_modes(self):
+        from deploy import hdmi
+        report = """DP-1
+    800x600 px, 60.000000 Hz (current)
+HDMI-A-1
+    1280x720 px, 60.000000 Hz
+HDMI-A-2 "TV"
+    3840x2160 px, 30.000000 Hz (preferred, current)
+    1920x1080 px, 50.000000 Hz
+    1920x1080 px, 60.000000 Hz
+"""
+        with patch.object(hdmi, "randr", return_value=report) as run:
+            self.assertIn("nicht verfügbar", hdmi.apply("hd"))
+            run.assert_called_once_with()
+            hdmi.apply("fhd")
+            self.assertEqual(run.call_args_list[2].args,
+                             ("--output", "HDMI-A-2", "--mode", "1920x1080@60.000Hz"))
+        changed = report.replace("preferred, current", "preferred").rstrip() + " (current)"
+        with patch.object(hdmi, "randr", return_value=changed) as run:
+            hdmi.apply("auto")
+            self.assertEqual(run.call_args_list[1].args,
+                             ("--output", "HDMI-A-2", "--mode", "3840x2160@30.000Hz"))

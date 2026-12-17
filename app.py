@@ -41,6 +41,11 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class Settings(BaseModel):
+    resolution: Literal["auto", "hd", "fhd"] = "auto"
+    backdrop: Literal["solid", "soft"] = "soft"
+    blur: int = 40
+    dim: int = 50
+    feather: int = 7
     seconds: int = 10
     rotation: Literal[0, 90, 180, 270] = 0
     fit: Literal["contain", "cover"] = "contain"
@@ -447,11 +452,26 @@ def fan_rpm():
     return None
 
 
+hdmi_status = (0, "")
+
+
+@app.post("/hdmi")
+def hdmi(request: Request, status: str = ""):
+    global hdmi_status
+    if (request.client.host != "127.0.0.1" or request.headers.get("host") != "127.0.0.1:8080"
+            or request.headers.get("x-frame") != "kiosk" or len(status) > 180):
+        raise HTTPException(403)
+    hdmi_status = (time.monotonic(), status)
+    with lock:
+        return Settings(**json.loads(CONFIG.read_text())).resolution if CONFIG.exists() else "auto"
+
+
 @app.get("/manage", dependencies=[Depends(admin)])
 def manage():
     status = UPDATE_DIR / "status"
     temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
-    return dict(**catalog(True), release=release_info, logo_slots=[slot for slot in ("fixed", "custom")
+    return dict(**catalog(True), hdmi=hdmi_status[1] if time.monotonic()-hdmi_status[0] < 20 else "",
+                release=release_info, logo_slots=[slot for slot in ("fixed", "custom")
                                               if logo_path(slot).is_file()], rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
                 users=[{"username": name, "role": info["role"]} for name, info in accounts().items()
                        if not info.get("primary")],
@@ -562,6 +582,8 @@ def delete(name: str):
 
 @app.put("/settings", dependencies=[Depends(admin)])
 def settings(data: Settings):
+    if not (0 <= data.blur <= 100 and 0 <= data.dim <= 100 and 0 <= data.feather <= 25):
+        raise HTTPException(400, "Ungültige Hintergrundwerte")
     if not 0 <= data.duration <= 5000 or not 0 <= data.gap <= 60:
         raise HTTPException(400, "Ungültige Übergangs- oder Pausendauer")
     if not 1 <= data.seconds <= 86400 or not re.fullmatch("#[0-9a-fA-F]{6}", data.background):

@@ -43,7 +43,7 @@ const effects={
   fade:[{opacity:0},{opacity:1}],
   left:[{transform:'translateX(100%)'},{transform:'none'}],
   up:[{transform:'translateY(100%)'},{transform:'none'}],
-  zoom:[{scale:1.3,opacity:0},{scale:1,opacity:1}],
+  zoom:[{scale:1.08,opacity:0},{scale:1,opacity:1}],
   wipe:[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],
   black:[{opacity:0,offset:0},{opacity:0,offset:.5},{opacity:1,offset:1}]
 }
@@ -54,28 +54,76 @@ function animatePhoto(el,s) {
   motion=null
   motionKey=[s.motion,s.seconds].join()
   if (s.motion && el.tagName==='IMG') {
-    const frames=[{transform:'scale(1.04) translate(-1%,0)'},{transform:'scale(1.17) translate(4%,2%)'}]
+    const frames=[{transform:'scale(1)'},{transform:'scale(1.05) translate(1%,0.5%)'}]
     if (Math.random()<.5) frames.reverse()
     motion=el.animate(frames,{duration:s.seconds*1000,direction:'alternate',iterations:Infinity,easing:'ease-in-out'})
   }
 }
+// Draw a small, static cover crop once. The logo and foreground stay sharp.
+function layout(slide,s) {
+  const {media,frame,matte}=slide
+  const w=stage.clientWidth,h=stage.clientHeight
+  const key=[w,h,s.fit,s.background,s.backdrop,s.blur,s.dim,s.feather].join()
+  if (key===slide.layoutKey) return
+  slide.layoutKey=key
+  slide.style.background=s.background
+  media.style.objectFit=s.fit
+  frame.style.width=frame.style.height='100%'
+  frame.style.maskImage='none'
+  matte.hidden=true
+  if (media.tagName!=='IMG' || s.fit!=='contain' || !w || !h) return
+  const iw=media.naturalWidth,ih=media.naturalHeight
+  const ratio=(iw/ih)/(w/h)
+  const sides=ratio<1
+  if (Math.abs(ratio-1)<0.001) return
+  frame.style[sides?'width':'height']=(sides?ratio:1/ratio)*100+'%'
+  if (s.backdrop!=='soft') return
+  const factor=Math.min(1,480/Math.max(w,h))
+  matte.width=Math.max(1,Math.round(w*factor))
+  matte.height=Math.max(1,Math.round(h*factor))
+  const ctx=matte.getContext('2d')
+  if (!ctx) return
+  const blur=s.blur*factor, pad=Math.ceil(blur*3)
+  const scale=Math.max((matte.width+2*pad)/iw,(matte.height+2*pad)/ih)
+  ctx.filter='blur('+blur+'px)'
+  ctx.drawImage(media,(matte.width-iw*scale)/2,(matte.height-ih*scale)/2,iw*scale,ih*scale)
+  ctx.filter='none'
+  ctx.fillStyle='rgba(0,0,0,'+s.dim/100+')'
+  ctx.fillRect(0,0,matte.width,matte.height)
+  matte.hidden=false
+  if (s.feather) frame.style.maskImage='linear-gradient(to '+(sides?'right':'bottom')+
+    ',transparent,black '+s.feather+'%,black '+(100-s.feather)+'%,transparent)'
+}
 function swap(next,s) {
   const old=stage.lastChild
   videoEndedAt=null
-  stage.append(next)
+  const slide=document.createElement('div')
+  slide.className='slide'
+  slide.media=next
+  slide.frame=document.createElement('div')
+  slide.frame.className='frame'
+  slide.matte=document.createElement('canvas')
+  slide.matte.className='matte'
+  slide.frame.append(next)
+  slide.append(slide.matte,slide.frame)
+  layout(slide,s)
+  stage.append(slide)
   animatePhoto(next,s)
   if (!old) return
-  if (old.tagName==='VIDEO') old.pause()
+  if (old.media.tagName==='VIDEO') old.media.pause()
   const keys=Object.keys(effects).filter(key=>key!=='black')
   const kind=s.transition==='random'?keys[Math.floor(Math.random()*keys.length)]:s.transition
   const ms=Math.min(s.duration,s.seconds*1000, next.tagName==='VIDEO'?next.duration*1000:5000)
   if (!ms || !effects[kind]) return old.remove()
-  next.animate(effects[kind],{duration:ms,easing:'ease-in-out'})
+  const entering=slide.animate(effects[kind],{duration:ms,easing:'ease-in-out'})
   if (kind==='black') {
     stage.style.background='#000'
     old.animate([{opacity:1},{opacity:0,offset:.5},{opacity:0}],{duration:ms,fill:'forwards'})
   }
-  setTimeout(()=>{old.remove();stage.style.background=''},ms)
+  entering.onfinish=entering.oncancel=()=>{
+    old.remove()
+    if (kind==='black') stage.style.background=''
+  }
 }
 async function prepare(src,video,s) {
   const el=video?document.createElement('video'):new Image()
@@ -104,9 +152,9 @@ async function tick() {
   screenBox.style.height=vertical?'100vw':'100vh'
   screenBox.style.transform='translate(-50%,-50%) rotate('+s.rotation+'deg)'
   document.body.style.background=s.background
-  const el=stage.lastChild
+  const el=stage.lastChild?.media
   if (el) {
-    el.style.objectFit=s.fit
+    layout(stage.lastChild,s)
     el.muted=!s.sound
     if (motionKey!==[s.motion,s.seconds].join()) animatePhoto(el,s)
   }

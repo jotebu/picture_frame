@@ -1,6 +1,18 @@
-# picture_frame · 1.0.5
+# picture_frame · 1.1.0
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## HDMI und Fotohintergrund ab 1.1.0
+
+Bei einem Update von älteren Versionen zuerst das GitHub-Update im Dashboard durchführen. Danach einmal als angemeldeter Desktop-Benutzer per SSH ausführen (bei Neuinstallation bereits enthalten).
+
+```bash
+sudo apt-get update && sudo apt-get install -y wlr-randr && systemctl --user restart frame-kiosk.service
+```
+
+Unter **Anzeige → HDMI-Auflösung** den bevorzugten TV-Modus (Automatisch), HD (1280 × 720) oder Full HD (1920 × 1080) wählen und speichern. Der Kiosk prüft alle vier Sekunden den ersten aktiven HDMI-Ausgang unter labwc, auch nach erneutem Anschließen. Bei fester Größe wird eine angebotene Frequenz möglichst nahe 60 Hz verwendet. Fehlt die Größe, gilt der bevorzugte Modus des TVs oder die aktuelle Einstellung. Die Rückmeldung zeigt den gemessenen Modus mit kurzer Verzögerung. Die Wahl betrifft den laufenden Desktop ab Kioskstart. Bootbild und andere Anschlüsse bleiben unverändert.
+
+**Fotohintergrund C** ist bei „Vollständig anzeigen“ voreingestellt. Er füllt freie Flächen mit einer weichgezeichneten Kopie des Fotos. Unschärfe, Abdunklung und Randbreite lassen sich anpassen. Für Texttafeln bei Bedarf „Einfarbig“ wählen. Videos nutzen die Grundfarbe. Das Logo bleibt separat.
 
 ## Vorbereitung
 

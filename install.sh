@@ -26,7 +26,7 @@ if id framebilder >/dev/null 2>&1 && [[ ! -f $base/installed ]]; then
     exit 1
 fi
 apt-get update
-apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil chromium ffmpeg util-linux curl git sudo avahi-daemon network-manager python3-dbus dnsmasq-base iw nftables
+apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil wlr-randr chromium ffmpeg util-linux curl git sudo avahi-daemon network-manager python3-dbus dnsmasq-base iw nftables
 systemctl enable --now NetworkManager
 if ! iw reg get | grep -Eq 'country [A-Z]{2}:'; then
     read -rp 'WLAN-Ländercode für den Betriebsort [DE]: ' country

@@ -156,6 +156,7 @@ async function refresh(full=false) {
   const data=await api('/manage')
   if(session!==token) return
   model=data
+  $('hdmiStatus').textContent=data.hdmi || 'Keine Rückmeldung vom Kiosk'
   $('login').hidden=true
   document.querySelector('main').hidden=$('logout').hidden=false
   $('hardware').textContent=[data.hostname,'Version '+data.version,
@@ -168,6 +169,7 @@ async function refresh(full=false) {
     $('hostname').value=data.hostname
     showPage()
     for(const [key,value] of Object.entries(data.settings)) if($(key)) $(key).value=value
+    backgroundControls()
   }
   const order=data.settings.order
   const hash=JSON.stringify([order,data.images,data.videos])
@@ -231,6 +233,13 @@ $('files').onchange=run(async()=>{
   if(errors.length) alert(errors.join('\n'))
   else notice('Upload abgeschlossen')
 })
+function backgroundControls(){
+  for(const key of ['blur','dim','feather']){
+    $(key+'Value').textContent=$(key).value+(key==='blur'?' px':' %')
+    $(key).disabled=$('backdrop').value!=='soft'
+  }
+}
+for(const key of ['backdrop','blur','dim','feather']) $(key).oninput=backgroundControls
 $('settings').onsubmit=run(async()=>{
   const cfg={...model.settings}
   for(const key of Object.keys(cfg)) if($(key)) {

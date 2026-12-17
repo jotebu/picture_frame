@@ -1,38 +1,49 @@
 async function verifyPlayer(source) {
   let clock=10000, checks=0
   function assert(ok,label){if(!ok)throw Error(label);checks++}
-  const stage={style:{},classList:{add(){},remove(){}},append(el){this.lastChild=el},replaceChildren(){this.lastChild=null}}
+  const stage={clientWidth:1920,clientHeight:1080,style:{},classList:{add(){},remove(){}},append(el){this.lastChild=el},replaceChildren(){this.lastChild=null}}
   class Media {
-    constructor(tag='img'){this.style={};this.tagName=tag.toUpperCase(); this.currentTime=0;this.duration=4}
-    set src(url){this.url=url;if(this.onload)this.onload()}
+    constructor(tag='img'){this.style={};this.tagName=tag.toUpperCase(); this.naturalWidth=600;this.naturalHeight=900;this.currentTime=0;this.duration=4}
+    getContext(){return {drawImage:()=>this.drawn=true,fillRect(){}}}
+    set src(url){this.url=url;if(this.onload){this.naturalHeight=0;this.onload()}}
     get src(){return this.url}
     async decode(){if(this.src.includes('broken'))throw Error()}
     async play(){this.played=true}
     pause(){}
+    append(){}
     remove(){}
     removeAttribute(){}
     animate(){this.animated=true;return {cancel(){}}}
   }
   const logoBox={dataset:{},replaceChildren(el){this.lastChild=el}}
   const doc={querySelector:s=>s==='#logo'?logoBox:stage,body:{style:{}},createElement:tag=>new Media(tag)}
-  const settings={order:['a.jpg','b.mov','broken.jpg','c.png'],seconds:5,rotation:90,motion:true,transition:'fade',duration:500,fit:'contain',gap:0}
+  const settings={backdrop:'soft',blur:40,dim:50,feather:7,order:['a.jpg','b.mov','broken.jpg','c.png'],seconds:5,rotation:90,motion:true,transition:'fade',duration:500,fit:'contain',gap:0}
   const state={logo:{revision:'original',corner:'tr'},settings,images:{'a.jpg':'1','b.mov':'1','broken.jpg':'1','c.png':'1'},videos:{'b.mov':'ready'},version:'1'}
   const fetch=async()=>({ok:true,json:async()=>state})
   const tick=new Function('document','Image','fetch','AbortSignal','Date','setTimeout',source.slice(0,source.lastIndexOf('loop()'))+';return tick')(doc,Media,fetch,{timeout(){}},{now:()=>clock},()=>{})
   await tick()
-  assert(stage.lastChild.src.includes('a.jpg'),'start')
+  assert(stage.lastChild.media.src.includes('a.jpg'),'start')
   assert(stage.style.width==='100vh','portrait')
-  assert(stage.lastChild.animated,'Ken Burns')
-  clock+=4000;await tick();assert(stage.lastChild.tagName==='IMG','hold')
-  clock+=1100;await tick();assert(stage.lastChild.played,'video')
-  clock+=6000;await tick();assert(stage.lastChild.played,'wait for ended')
+  assert(stage.lastChild.media.animated,'Ken Burns')
+  const slide=stage.lastChild
+  assert(slide.matte.drawn && slide.matte.width===480,'small static background')
+  assert(slide.frame.style.maskImage.includes('right,transparent,black 7%'),'soft portrait edges')
+  settings.fit='cover';await tick()
+  assert(slide.matte.hidden && slide.frame.style.maskImage==='none','cover')
+  settings.fit='contain';settings.backdrop='solid';await tick()
+  assert(slide.matte.hidden,'solid')
+  settings.backdrop='soft'
+  clock+=4000;await tick();assert(stage.lastChild.media.tagName==='IMG','hold')
+  clock+=1100;await tick();assert(stage.lastChild.media.played,'video')
+  assert(stage.lastChild.matte.hidden && stage.lastChild.animated && !stage.lastChild.media.animated,'separate video transition')
+  clock+=6000;await tick();assert(stage.lastChild.media.played,'wait for ended')
   settings.gap=5
-  stage.lastChild.ended=true;await tick()
-  clock+=4900;await tick();assert(stage.lastChild.tagName==='VIDEO','hold last video frame')
-  clock+=100;await tick();assert(stage.lastChild.src.includes('c.png'),'skip broken')
+  stage.lastChild.media.ended=true;await tick()
+  clock+=4900;await tick();assert(stage.lastChild.media.tagName==='VIDEO','hold last video frame')
+  clock+=100;await tick();assert(stage.lastChild.media.src.includes('c.png'),'skip broken')
   settings.gap=0
-  state.images['c.png']='2';await tick();assert(stage.lastChild.src.endsWith('v=2'),'replace')
-  settings.order=['a.jpg'];await tick();assert(stage.lastChild.src.includes('a.jpg'),'delete')
+  state.images['c.png']='2';await tick();assert(stage.lastChild.media.src.endsWith('v=2'),'replace')
+  settings.order=['a.jpg'];await tick();assert(stage.lastChild.media.src.includes('a.jpg'),'delete')
   settings.order=[];await tick();assert(!stage.lastChild,'empty')
   assert(logoBox.lastChild.src==='/logo?v=original','persistent through transitions and empty state')
   for(const [corner,pos] of Object.entries({tl:'left top',tr:'right top',bl:'left bottom',br:'right bottom'})){
@@ -65,16 +76,17 @@ async function verifyTiming(source){
       reads++
       if(this.src.includes('b.jpg'))await new Promise(resolve=>{release=resolve})
     }
+    append(){}
     remove(){}
     removeAttribute(){}
     animate(frames,options){animations.push({frames,options});return {cancel(){},pause(){}}}
   }
-  const doc={querySelector:s=>s==='#logo'?{dataset:{}}:stage,body:{style:{}}}
+  const doc={createElement:()=>new Photo(),querySelector:s=>s==='#logo'?{dataset:{}}:stage,body:{style:{}}}
   const settings={order:['a.jpg','b.jpg'],seconds:3,rotation:0,motion:false,transition:'fade',duration:1500,fit:'contain',gap:5}
   const state={settings,images:{'a.jpg':'1','b.jpg':'1'},videos:{},version:'1'}
   const fetch=async()=>({ok:true,json:async()=>state})
   const tick=new Function('document','Image','fetch','AbortSignal','Date','setTimeout','Math',source.slice(0,source.lastIndexOf('loop()'))+';return tick')(doc,Photo,fetch,{timeout(){}},{now:()=>clock},()=>{},{...Math,random:()=>0.99999,floor:Math.floor,min:Math.min})
-  const visible=()=>hidden?'black':stage.lastChild?.src.split('/').pop().split('?')[0]
+  const visible=()=>hidden?'black':stage.lastChild?.media.src.split('/').pop().split('?')[0]
 
   for(clock of [0,2500,3000,5000,7999]){
     await tick()
