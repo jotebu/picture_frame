@@ -493,7 +493,7 @@ def preview(name: str):
         return FileResponse(jpg)
     try:
         with Image.open(p, formats=["PNG", "JPEG", "WEBP"]) as im:
-            if im.width * im.height > 32000000:
+            if im.width * im.height > photo_limit(im.format):
                 raise ValueError()
             im.thumbnail((480, 360))
             buf = BytesIO()
@@ -565,14 +565,37 @@ def validate_video(tmp):
         raise HTTPException(400, "Kein lesbares Handyvideo oder Auflösung zu hoch")
 
 
+def photo_limit(fmt):
+    return 64_000_000 if fmt in ("JPEG", "MPO") else 32_000_000
+
+
 def validate(tmp, path):
+    if not tmp.stat().st_size:
+        raise HTTPException(400, "Die Bilddatei ist leer.")
     try:
         with Image.open(tmp, formats=["PNG", "JPEG", "WEBP"]) as im:
-            if im.format != TYPES[path.suffix.lower()] or im.width * im.height > 32000000:
-                raise ValueError()
+            # Pillow can identify a phone JPEG with auxiliary frames as MPO.
+            fmt = "JPEG" if im.format == "MPO" else im.format
+            expected = TYPES[path.suffix.lower()]
+            if fmt != expected:
+                raise HTTPException(400, f"Datei enthält {fmt} statt {expected}. Bitte die Dateiendung prüfen.")
+            limit = photo_limit(fmt)
+            if im.width * im.height > limit:
+                raise HTTPException(400, f"{im.width} × {im.height} Pixel – maximal {limit // 1_000_000} Megapixel für {fmt}.")
+            if fmt == "JPEG" and im.width * im.height > 32_000_000:
+                # Decode at reduced resolution for validation only. Keep original bytes and EXIF.
+                im.draft("RGB", (max(1, im.width // 2), max(1, im.height // 2)))
             im.load()
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, SyntaxError):
-        raise HTTPException(400, "Bild defekt, falsches Format oder über 32 Megapixel")
+    except Image.DecompressionBombError:
+        raise HTTPException(400, "Bildauflösung zu hoch. Bitte das Foto verkleinern.")
+    except UnidentifiedImageError:
+        with tmp.open("rb") as source:
+            header = source.read(32)
+        if header[4:8] == b"ftyp":
+            raise HTTPException(400, "Kein JPEG, PNG oder WebP. Bitte das Foto als JPEG exportieren statt es umzubenennen.")
+        raise HTTPException(400, "Bildformat nicht lesbar. Bitte als JPEG, PNG oder WebP neu exportieren.")
+    except (OSError, ValueError, SyntaxError, EOFError):
+        raise HTTPException(400, "Bilddaten unvollständig oder beschädigt. Bitte die Originaldatei erneut exportieren.")
 
 
 @app.delete("/image/{name}", dependencies=[Depends(admin)])

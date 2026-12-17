@@ -224,6 +224,31 @@ class FrameTests(unittest.TestCase):
         for name in ("bad.jpg", "bad.html", ".hidden.jpg"):
             self.assertEqual(self.client.put("/image/" + name, content=b"bad", headers=self.auth).status_code, 400)
 
+    def test_phone_photos(self):
+        buf = io.BytesIO()
+        first = Image.new("RGB", (64, 48), "red")
+        Image.init()
+        if "MPO" in Image.SAVE_ALL:
+            first.save(buf, "MPO", save_all=True, append_images=[Image.new("RGB", (64, 48), "blue")])
+        else:
+            first.save(buf, "JPEG")
+        url = "/image/phone.JPG"
+        payload = buf.getvalue()
+        self.client.put(url, headers=self.auth, content=payload).raise_for_status()
+        self.assertEqual(self.client.get(url, headers=self.auth).content, payload)
+        self.client.get("/preview/phone.JPG", headers=self.auth).raise_for_status()
+        self.client.delete(url, headers=self.auth).raise_for_status()
+        self.assertLessEqual(8064 * 6048, app.photo_limit("JPEG"))
+        self.assertGreater(8064 * 6048, app.photo_limit("PNG"))
+        png = io.BytesIO()
+        first.save(png, "PNG")
+        for data, reason in [(png.getvalue(), "PNG statt JPEG"), (b"", "leer"),
+                             (b"\x00\x00\x00\x18ftypheic", "exportieren")]:
+            result = self.client.put(url, headers=self.auth, content=data)
+            self.assertEqual(result.status_code, 400)
+            self.assertIn(reason, result.json()["detail"])
+        self.assertFalse((app.MEDIA / "phone.JPG").exists())
+
     def test_folder(self):
         path = app.MEDIA / "neu.jpg"
         path.write_bytes(b"partial")
