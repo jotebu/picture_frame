@@ -26,7 +26,11 @@ async function verifyPlayer(source) {
   clock+=4000;await tick();assert(stage.lastChild.tagName==='IMG','hold')
   clock+=1100;await tick();assert(stage.lastChild.played,'video')
   clock+=6000;await tick();assert(stage.lastChild.played,'wait for ended')
-  stage.lastChild.ended=true;await tick();assert(stage.lastChild.src.includes('c.png'),'skip broken')
+  settings.gap=5
+  stage.lastChild.ended=true;await tick()
+  clock+=4900;await tick();assert(stage.lastChild.tagName==='VIDEO','hold last video frame')
+  clock+=100;await tick();assert(stage.lastChild.src.includes('c.png'),'skip broken')
+  settings.gap=0
   state.images['c.png']='2';await tick();assert(stage.lastChild.src.endsWith('v=2'),'replace')
   settings.order=['a.jpg'];await tick();assert(stage.lastChild.src.includes('a.jpg'),'delete')
   settings.order=[];await tick();assert(!stage.lastChild,'empty')
@@ -49,4 +53,55 @@ async function verifyPlayer(source) {
   assert(!logoBox.lastChild,'remove logo')
   return checks
 }
-verifyPlayer(require('fs').readFileSync('web/show.js','utf8')).then(n=>console.log(n+' player checks passed'))
+
+async function verifyTiming(source){
+  let clock=0,hidden=false,animations=[],reads=0,checks=0
+  function assert(ok,label){if(!ok)throw Error(label);checks++}
+  const stage={style:{},classList:{add(){hidden=true},remove(){hidden=false}},append(el){this.lastChild=el},replaceChildren(){this.lastChild=null}}
+  let release
+  class Photo{
+    constructor(){this.style={};this.tagName='IMG'}
+    async decode(){
+      reads++
+      if(this.src.includes('b.jpg'))await new Promise(resolve=>{release=resolve})
+    }
+    remove(){}
+    removeAttribute(){}
+    animate(frames,options){animations.push({frames,options});return {cancel(){},pause(){}}}
+  }
+  const doc={querySelector:s=>s==='#logo'?{dataset:{}}:stage,body:{style:{}}}
+  const settings={order:['a.jpg','b.jpg'],seconds:3,rotation:0,motion:false,transition:'fade',duration:1500,fit:'contain',gap:5}
+  const state={settings,images:{'a.jpg':'1','b.jpg':'1'},videos:{},version:'1'}
+  const fetch=async()=>({ok:true,json:async()=>state})
+  const tick=new Function('document','Image','fetch','AbortSignal','Date','setTimeout','Math',source.slice(0,source.lastIndexOf('loop()'))+';return tick')(doc,Photo,fetch,{timeout(){}},{now:()=>clock},()=>{},{...Math,random:()=>0.99999,floor:Math.floor,min:Math.min})
+  const visible=()=>hidden?'black':stage.lastChild?.src.split('/').pop().split('?')[0]
+
+  for(clock of [0,2500,3000,5000,7999]){
+    await tick()
+
+    assert(visible()==='a.jpg','gap '+clock)
+  }
+  clock=8000
+  const pending=tick()
+  for(let n=0;n<10;n++)await Promise.resolve()
+
+  assert(visible()==='a.jpg','old frame during decoding')
+  release()
+  await pending
+
+  {
+    assert(visible()==='b.jpg','next')
+    assert(animations.some(a=>a.options.duration===1500),'fade preserved')
+    assert(reads===2,'one decode per image')
+  }
+  settings.gap=0
+  settings.transition='random'
+  clock+=3000
+  await tick()
+  assert(visible()==='a.jpg','zero gap')
+  assert(stage.style.background!=='#000','random never requests black')
+  return checks
+}
+
+const source=require('fs').readFileSync('web/show.js','utf8')
+Promise.all([verifyPlayer(source),verifyTiming(source)]).then(([a,b])=>console.log((a+b)+' player checks passed')).catch(error=>{console.error(error);process.exitCode=1})

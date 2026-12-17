@@ -43,10 +43,10 @@
 <label>Wiedergabe<select id="shuffle"><option value="false">Listenreihenfolge</option><option value="true">Zufällig</option></select></label>
 <label>Übergang<select id="transition"><option value="fade">Überblenden</option><option value="cut">Direkter Wechsel</option><option value="left">Schieben nach links</option><option value="up">Schieben nach oben</option><option value="zoom">Zoom</option><option value="wipe">Wischen</option><option value="black">Über Schwarz</option><option value="random">Zufall</option></select></label>
 <label>Übergang (ms)<input id="duration" type="number" min="0" max="5000" required></label>
-<label>Pause zwischen Dateien (s)<input id="gap" type="number" min="0" max="60" required></label>
+<label>Zusätzliche Standzeit (s)<input id="gap" type="number" min="0" max="60" required></label>
 <label>Bildbewegung<select id="motion"><option value="false">Statisch</option><option value="true">Ken Burns · Zoom und Schwenk</option></select></label>
 <label>Videoton<select id="sound"><option value="false">Stumm</option><option value="true">Ton über Systemausgabe</option></select></label>
-</div><p>Videos laufen bis zum Ende. Die Pause zeigt die Hintergrundfarbe. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
+</div><p>Videos laufen bis zum Ende. Während der zusätzlichen Standzeit bleibt das letzte Bild sichtbar. Nur „Über Schwarz“ blendet über Schwarz. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
 <form id="branding" class="surface" hidden>
 <h2>Logo auf dem Fernseher</h2>
 <p>Die Einblendung bleibt bei Bildern, Videos und Pausen sichtbar. Änderungen werden erst mit „Logo speichern“ auf dem Fernseher angezeigt.</p>

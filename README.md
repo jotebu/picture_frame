@@ -1,4 +1,4 @@
-# picture_frame · 1.0.4
+# picture_frame · 1.0.5
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -81,8 +81,8 @@ Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wäh
 
 - **Fotos** – JPG/JPEG, PNG und WebP bis 40 MiB und 32 Megapixel. Chromium wertet die EXIF-Ausrichtung aus. Bei HEIC-Fotos vor dem Hochladen als JPEG exportieren.
 - **Handyvideos** – MOV, MP4, M4V und 3GP bis 512 MiB pro Datei. FFmpeg prüft den Videostream und erstellt eine H.264/AAC-Kopie mit 30 fps bis Full HD im Quer- oder Hochformat. Die Drehinformation des Videos wird beim Umwandeln berücksichtigt. HEVC kann besonders bei 4K auf dem Pi länger dauern. HDR/Dolby Vision wird nicht farbverbindlich konvertiert. Für vorhersehbare Farben SDR aufnehmen. Für Originale und Kopien ausreichend Platz lassen. Bei knappem Speicher kann die Konvertierung warten oder fehlschlagen.
-- **Anzeige** – Bilddauer 1 bis 86400 Sekunden. Videos spielen bis zum Ende, Ton ist anfangs aus. Pause 0 bis 60 Sekunden. Eine positive Pause zeigt die Hintergrundfarbe und ersetzt die Überblendung. Dateien per Pfeil verschieben oder Zufall wählen. Neue Dateien folgen alphabetisch auf die manuell sortierten.
-- **Effekte** – Direkter Wechsel, Überblenden, links oder aufwärts schieben, Zoom, Wischen, über Schwarz oder Zufall. Dauer 0 bis 5000 ms, begrenzt auf die Bilddauer bzw. Videolänge. Ken Burns animiert Fotos durch leichten Zoom und Schwenk. Für vollständig sichtbare Texttafeln die Bewegung ausschalten und „Vollständig anzeigen“ wählen.
+- **Anzeige** – Bilddauer 1 bis 86400 Sekunden. Videos spielen bis zum Ende, Ton ist anfangs aus. Während der zusätzlichen Standzeit (0 bis 60 Sekunden) bleibt das Foto oder das letzte Videobild sichtbar. Der gewählte Übergang startet, sobald die nächste Datei bereit ist. Bereits gespeicherte Pausenzeiten gelten als zusätzliche Standzeit. Für einen unmittelbaren Übergang 0 einstellen. Dateien per Pfeil verschieben oder Zufall wählen. Neue Dateien folgen alphabetisch auf die manuell sortierten.
+- **Effekte** – Direkter Wechsel, Überblenden, links oder aufwärts schieben, Zoom, Wischen, über Schwarz oder Zufall. Der Zufallsmodus lässt „Über Schwarz“ aus. Dauer 0 bis 5000 ms, begrenzt auf die Bilddauer bzw. Videolänge. Ken Burns animiert Fotos durch leichten Zoom und Schwenk. Für vollständig sichtbare Texttafeln die Bewegung ausschalten und „Vollständig anzeigen“ wählen.
 - **Ausrichtung** – 0°, 90°, 180° oder 270°. Nur die Medienfläche wird gedreht. Wenn der Desktop schon gedreht ist, 0° wählen.
 
 ## Gerät und Speicher

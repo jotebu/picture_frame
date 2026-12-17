@@ -38,7 +38,7 @@ function shuffle(items) {
   if (items[0]===current && items.length>1) items.push(items.shift())
   return items
 }
-let gapStart, motion, motionKey, stalled, progress
+let videoEndedAt, motion, motionKey, stalled, progress
 const effects={
   fade:[{opacity:0},{opacity:1}],
   left:[{transform:'translateX(100%)'},{transform:'none'}],
@@ -48,7 +48,10 @@ const effects={
   black:[{opacity:0,offset:0},{opacity:0,offset:.5},{opacity:1,offset:1}]
 }
 function animatePhoto(el,s) {
-  motion?.cancel()
+  // Freeze outgoing motion instead of snapping the old photo back during a fade.
+  if (motion?.effect?.target===el) motion.cancel()
+  else motion?.pause?.()
+  motion=null
   motionKey=[s.motion,s.seconds].join()
   if (s.motion && el.tagName==='IMG') {
     const frames=[{transform:'scale(1.04) translate(-1%,0)'},{transform:'scale(1.17) translate(4%,2%)'}]
@@ -58,20 +61,19 @@ function animatePhoto(el,s) {
 }
 function swap(next,s) {
   const old=stage.lastChild
-  stage.classList.remove('pause')
-  gapStart=null
+  videoEndedAt=null
   stage.append(next)
   animatePhoto(next,s)
   if (!old) return
   if (old.tagName==='VIDEO') old.pause()
-  const keys=Object.keys(effects)
+  const keys=Object.keys(effects).filter(key=>key!=='black')
   const kind=s.transition==='random'?keys[Math.floor(Math.random()*keys.length)]:s.transition
   const ms=Math.min(s.duration,s.seconds*1000, next.tagName==='VIDEO'?next.duration*1000:5000)
-  if (!ms || !effects[kind] || s.gap) return old.remove()
+  if (!ms || !effects[kind]) return old.remove()
   next.animate(effects[kind],{duration:ms,easing:'ease-in-out'})
   if (kind==='black') {
     stage.style.background='#000'
-    old.animate([{opacity:1},{opacity:0,offset:.5},{opacity:0}],ms)
+    old.animate([{opacity:1},{opacity:0,offset:.5},{opacity:0}],{duration:ms,fill:'forwards'})
   }
   setTimeout(()=>{old.remove();stage.style.background=''},ms)
 }
@@ -110,6 +112,9 @@ async function tick() {
   }
   const order=s.order
   if (!order.length) {
+    motion?.cancel()
+    motion=null
+    videoEndedAt=null
     stage.replaceChildren()
     current=null
     queue=[]
@@ -127,14 +132,17 @@ async function tick() {
     if (el.tagName==='VIDEO') {
       if (el.currentTime!==progress) {progress=el.currentTime;stalled=now}
       if (!el.ended && !el.error && now-stalled<15000) return
-    } else if (order.length===1 || now-started<s.seconds*1000) return
-    if (s.gap) {
-      gapStart??=now
-      stage.classList.add('pause')
-      if (now-gapStart<s.gap*1000) return
+      if (el.ended) {
+        videoEndedAt??=now
+        if (now-videoEndedAt<s.gap*1000) return
+      }
+    } else {
+      // Keep the decoded frame on screen until the next media is ready.
+      if (order.length===1 || now-started<s.seconds*1000) return
+      motion?.pause?.()
+      if (now-started<(s.seconds+s.gap)*1000) return
     }
   }
-  stage.classList.remove('pause')
   const index=order.indexOf(current)+1
   if (s.shuffle && !queue.length) queue=shuffle(order.slice())
   const candidates=changed?[current]:(s.shuffle?queue:order.slice(index).concat(order.slice(0,index)))
