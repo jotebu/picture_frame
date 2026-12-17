@@ -1,6 +1,10 @@
-# picture_frame · 1.1.5
+# picture_frame · 1.1.6
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## Update bei veralteter Versionsanzeige
+
+Wenn eine ältere Version trotz verfügbarer Aktualisierung „Software ist aktuell“ meldet, per SSH einmal `sudo systemctl start picture-frame-update.service` ausführen. Anschließend `cat /run/picture-frame-update/status` und `cat /opt/picture-frame/current/VERSION` prüfen und das Dashboard neu laden. Dieser Dienst lädt den Hauptzweig direkt per Git und behält Versionsvergleich, Tests und Rückfall auf die vorherige Installation bei. Bei Fehlern hilft `sudo journalctl -u picture-frame-update.service -n 50 --no-pager`.
 
 ## Kiosk ab 1.1.2
 

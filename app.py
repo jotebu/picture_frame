@@ -816,18 +816,34 @@ def version_number(value):
     return tuple(map(int, value.split(".")))
 
 
+def remote_version():
+    # Keep the dashboard check independent of cached responses for main/VERSION.
+    nonce = secrets.token_hex(12)
+    urls = (
+        "https://raw.githubusercontent.com/jotebu/picture_frame/main/VERSION?check=" + nonce,
+        "https://api.github.com/repos/jotebu/picture_frame/contents/VERSION?ref=main&check=" + nonce,
+    )
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers={
+                "Cache-Control": "no-cache, no-store", "Accept": "application/vnd.github.raw+json",
+                "User-Agent": "picture-frame/" + VERSION,
+            })
+            with urllib.request.urlopen(req, timeout=7) as response:
+                latest = response.read(65).decode("ascii").strip()
+            if version_number(latest) >= version_number(VERSION):
+                return latest
+        except (OSError, ValueError, EOFError, HTTPClientError):
+            continue
+    return None
+
+
 def check_version():
     global release_info
     with check_lock:
-        try:
-            url = "https://raw.githubusercontent.com/jotebu/picture_frame/main/VERSION"
-            req = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
-            with urllib.request.urlopen(req, timeout=9) as response:
-                latest = response.read(64).decode("ascii").strip()
-            newer = version_number(latest) > version_number(VERSION)
-            release_info = dict(checked=int(time.time()), newer=newer, latest=latest)
-        except (OSError, ValueError, EOFError, HTTPClientError):
-            release_info = dict(checked=int(time.time()), newer=None, latest=None)
+        latest = remote_version()
+        newer = None if latest is None else version_number(latest) > version_number(VERSION)
+        release_info = dict(checked=int(time.time()), newer=newer, latest=latest)
         return release_info
 
 

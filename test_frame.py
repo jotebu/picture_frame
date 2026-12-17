@@ -173,6 +173,20 @@ class FrameTests(unittest.TestCase):
             self.client.delete("/users/"+name,headers=self.auth).raise_for_status()
         self.assertEqual(self.client.post("/me/password",json=payload).status_code,401)
 
+    def test_version_refresh(self):
+        with patch.object(app, "VERSION", "1.1.3"), patch.object(
+            app.urllib.request, "urlopen",
+            side_effect=[io.BytesIO(b"1.1.3"), io.BytesIO(b"1.1.5\n"), OSError(),
+                         io.BytesIO(b"1.1.6"), io.BytesIO(b"1.1.2"), io.BytesIO(b"invalid")]
+        ) as fetch:
+            self.assertEqual(app.remote_version(), "1.1.3")
+            self.assertEqual(app.remote_version(), "1.1.5")
+            self.assertNotEqual(fetch.call_args_list[0].args[0].full_url,
+                                fetch.call_args_list[1].args[0].full_url)
+            self.assertEqual(app.remote_version(), "1.1.6")
+            self.assertEqual(fetch.call_args.args[0].host, "api.github.com")
+            self.assertIsNone(app.remote_version())
+
     def test_no_update(self):
         self.assertGreater(app.version_number("1.0.10"),app.version_number("1.0.9"))
         with patch.object(app, "check_version", return_value={"newer":False}), patch.object(app.subprocess,"run") as call:
