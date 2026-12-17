@@ -1,0 +1,17 @@
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#18283b;font:15px/1.5 system-ui,sans-serif}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{background:#122539;color:white;padding:16px max(5%,calc((100% - 1120px)/2));font-size:19px}
+i{display:inline-block;width:25px;height:18px;border:3px solid #62e2c3;border-radius:4px;vertical-align:-2px;margin-right:6px}
+main,#login{width:90%;max-width:1120px;margin:36px auto}#login{max-width:380px;margin-top:10vh}
+small,.row span,p{color:#526780}h1{margin:0 0 12px;letter-spacing:-.04em}h2{margin:0 0 18px}
+button,input,select,.primary{font:inherit;border:1px solid #d5deea;background:white;color:inherit;padding:10px 13px;border-radius:9px}
+button,.primary,summary{cursor:pointer;font-weight:600}button:hover{background:#e8f4f4}button:disabled{opacity:.35}header button{background:#253d54;border:none}header button:hover{background:#334e68}
+.primary{background:#007669;color:white;border:0;padding:12px 18px}.primary:hover{background:#005e53}
+section,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:16px}
+section{margin:18px 0 32px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+article,form,details{min-width:0;background:white;padding:22px;border-radius:16px;border:1px solid #dde4ed;margin-bottom:16px}
+article{padding:12px;margin:0}article img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#eef2f6;border-radius:9px}
+strong,article small{display:block;margin:10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+article button{padding:7px 12px;margin-right:5px}article button:last-child{float:right;color:#a03736;margin:0;font-size:14px}
+input:not([hidden]),select{display:block;width:100%;margin:6px 0 16px;height:46px}summary{font-size:18px}output{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#122539;color:white;padding:14px 22px;border-radius:12px;max-width:95%;overflow-wrap:anywhere}
+@media(max-width:550px){main{margin-top:20px}.row{margin-bottom:14px}details button{margin-bottom:8px}}

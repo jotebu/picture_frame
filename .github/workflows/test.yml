@@ -1,0 +1,14 @@
+name: Check picture_frame
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install fastapi uvicorn pillow httpx
+      - run: python -m unittest -v
+      - run: for file in web/*.js; do node --check "$file"; done
+      - run: for file in *.sh; do bash -n "$file"; done

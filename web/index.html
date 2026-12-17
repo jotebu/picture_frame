@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bildschirm · picture_frame</title><link rel="stylesheet" href="/assets/style.css"></head>
+<body><header><b><i></i> picture_frame</b><button id="logout" hidden>Abmelden</button></header>
+<form id="login"><h1>Anmelden</h1><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
+<main hidden>
+<div class="row"><div><small id="device"></small><h1>Mediathek</h1></div>
+<label class="primary">＋ Medien hinzufügen<input id="files" type="file" accept=".jpeg,.jpg,.png,.webp,.mov,.mp4,.3gp,.m4v" multiple hidden></label></div>
+<div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
+<section id="gallery"></section>
+<form id="settings"><h2>Anzeige</h2><div class="grid">
+<label>Bilddauer (s)<input type="number" id="seconds" min="1" max="86400" required></label>
+<label>Drehung<select id="rotation"><option value="0">0° · Querformat</option><option value="90">90° · Hochformat</option><option value="180">180° · Querformat</option><option value="270">270° · Hochformat</option></select></label>
+<label>Bildanpassung<select id="fit"><option value="contain">Vollständig anzeigen</option><option value="cover">Bildschirm füllen</option></select></label>
+<label>Hintergrund<input type="color" id="background"></label>
+<label>Wiedergabe<select id="shuffle"><option value="false">Listenreihenfolge</option><option value="true">Zufällig</option></select></label>
+<label>Übergang<select id="transition"><option value="fade">Überblenden</option><option value="cut">Direkter Wechsel</option><option value="left">Schieben nach links</option><option value="up">Schieben nach oben</option><option value="zoom">Zoom</option><option value="wipe">Wischen</option><option value="black">Über Schwarz</option><option value="random">Zufall</option></select></label>
+<label>Übergang (ms)<input id="duration" type="number" min="0" max="5000" required></label>
+<label>Pause zwischen Dateien (s)<input id="gap" type="number" min="0" max="60" required></label>
+<label>Bildbewegung<select id="motion"><option value="false">Statisch</option><option value="true">Ken Burns · Zoom und Schwenk</option></select></label>
+<label>Videoton<select id="sound"><option value="false">Stumm</option><option value="true">Ton über Systemausgabe</option></select></label>
+</div><p>Videos laufen bis zum Ende. Die Pause zeigt die Hintergrundfarbe. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
+<details><summary>Gerät und Zugang</summary>
+<p id="share"></p><p>Das Passwort gilt für die Weboberfläche und die Freigabe mit dem Benutzer framebilder.</p>
+<div class="grid"><label>Gerätename<input id="hostname" maxlength="15"><button data-action="hostname">Namen ändern</button></label>
+<label>Neues Passwort<input type="password" id="password" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"><button data-action="password">Passwort ändern</button></label></div>
+<p id="status"></p><button data-action="update">GitHub-Update starten</button> <button data-action="reboot">Neu starten</button>
+</details></main><output hidden></output>
+<script src="/assets/admin.js"></script></body></html>

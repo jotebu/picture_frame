@@ -1,0 +1,360 @@
+"""picture_frame – single-worker LAN service."""
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Literal
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel
+
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("FRAME_DATA", "/var/lib/picture-frame"))
+MEDIA = DATA / "bilder"
+CONFIG = DATA / "settings.json"
+AUTH = DATA / "auth.json"
+VERSION = (ROOT / "VERSION").read_text().strip()
+TYPES = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+VIDEOS = {'.mp4', '.mov', '.m4v', '.3gp'}
+CACHE = DATA / 'cache'
+VIDEO_MAX = 512 * 1024**2
+MAX = 40 * 1024**2
+lock = threading.RLock()
+sessions = {}
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+class Settings(BaseModel):
+    seconds: int = 10
+    rotation: Literal[0, 90, 180, 270] = 0
+    fit: Literal["contain", "cover"] = "contain"
+    background: str = "#000000"
+    shuffle: bool = False
+    transition: Literal["fade", "cut", "left", "up", "zoom", "wipe", "random", "black"] = "fade"
+    duration: int = 800
+    motion: bool = False
+    sound: bool = False
+    gap: int = 0
+    order: list[str] = []
+
+
+def save(path, data):
+    with tempfile.NamedTemporaryFile("w", dir=DATA, delete=False) as f:
+        json.dump(data, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, path)
+
+
+def set_password(password):
+    salt = secrets.token_hex(16)
+    save(AUTH, {"salt": salt, "hash": digest(password, salt)})
+    sessions.clear()
+
+
+def digest(password, salt):
+    return hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1).hex()
+
+
+def admin(request: Request):
+    key = request.headers.get("x-frame", "")
+    if sessions.get(key, 0) <= time.monotonic():
+        raise HTTPException(401, "Bitte anmelden")
+
+
+def display(request: Request):
+    if request.client.host != "127.0.0.1" or request.headers.get("host") != "127.0.0.1:8080":
+        admin(request)
+
+
+def target(name):
+    if (not name or name.startswith(".") or len(name.encode()) > 240
+            or re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
+            or Path(name).suffix.lower() not in set(TYPES) | VIDEOS):
+        raise HTTPException(400, "Ungültiger Bildname")
+    path = MEDIA / name
+    if path.is_symlink():
+        raise HTTPException(403, "Verknüpfungen sind gesperrt")
+    return path
+
+
+def stamp(st):
+    return f"{st.st_ino}-{st.st_mtime_ns}-{st.st_size}"
+
+
+def files():
+    for p in MEDIA.iterdir():
+        try:
+            path = target(p.name)
+            st = path.stat()
+            video = p.suffix.lower() in VIDEOS
+            if path.is_file() and 0 < st.st_size <= (VIDEO_MAX if video else MAX):
+                yield p, stamp(st), video
+        except (HTTPException, OSError, UnicodeError):
+            continue
+
+
+def convert_loop():
+    import logging
+    previous = set()
+    while True:
+        try:
+            pending = [(p, key) for p, key, video in files() if video]
+            keep = {key for _, key in pending}
+            for item in CACHE.iterdir():
+                if item.stem not in keep:
+                    item.unlink(missing_ok=True)
+            for path, key in pending:
+                final = CACHE / (key + ".mp4")
+                failed = CACHE / (key + ".error")
+                if key not in previous or final.exists() or failed.exists():
+                    continue
+                work = CACHE / (key + ".tmp")
+                try:
+                    subprocess.run([
+                        "nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-y",
+                        "-protocol_whitelist", "file", "-threads", "2", "-i", str(path),
+                        "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
+                        "-vf", "fps=30,scale=w='min(iw,if(gte(iw,ih),1920,1080))':"
+                        "h='min(ih,if(gte(iw,ih),1080,1920))':force_original_aspect_ratio=decrease:"
+                        "force_divisible_by=2,setsar=1,format=yuv420p",
+                        "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
+                        "-crf", "21", "-c:a", "aac", "-ac", "2", "-movflags", "+faststart",
+                        "-f", "mp4", str(work)], check=True, timeout=3600)
+                    if stamp(path.stat()) == key:
+                        subprocess.run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-y",
+                                        "-i", str(work), "-frames:v", "1", "-vf", "scale=360:-2",
+                                        str(CACHE / (key + ".jpg"))], timeout=60)
+                        work.replace(final)
+                except (subprocess.SubprocessError, OSError):
+                    logging.exception("Video conversion failed")
+                    failed.touch()
+                finally:
+                    work.unlink(missing_ok=True)
+            previous = keep
+        except Exception:
+            logging.exception("Cache scan failed")
+        time.sleep(4)
+
+
+@app.on_event("startup")
+def start():
+    CACHE.mkdir(exist_ok=True)
+    threading.Thread(target=convert_loop, daemon=True).start()
+
+
+def catalog(manage=False):
+    with lock:
+        cfg = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
+    found, videos = {}, {}
+    for p, key, video in files():
+        if video:
+            status = ("ready" if (CACHE / (key + ".mp4")).exists()
+                      else "error" if (CACHE / (key + ".error")).exists() else "pending")
+            videos[p.name] = status
+            if not manage and status != "ready":
+                continue
+        found[p.name] = key
+    names = list(dict.fromkeys([n for n in cfg.order if n in found] +
+                               sorted(found, key=str.casefold)))
+    cfg.order = names
+    return dict(settings=cfg.dict(), images=found, videos=videos, version=VERSION)
+
+
+@app.middleware("http")
+async def headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                             "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+                             "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"})
+    return response
+
+
+@app.get("/")
+def index():
+    return FileResponse(ROOT / "web/index.html")
+
+
+@app.get("/show", dependencies=[Depends(display)])
+def show():
+    return FileResponse(ROOT / "web/show.html")
+
+
+@app.get("/assets/{name}")
+def assets(name: str):
+    if name not in ("admin.js", "show.js", "style.css"):
+        raise HTTPException(404)
+    return FileResponse(ROOT / "web" / name)
+
+
+@app.get("/health")
+def health():
+    return {"version": VERSION, "ready": MEDIA.is_dir() and AUTH.is_file()}
+
+
+class Login(BaseModel):
+    password: str
+
+
+login_lock = threading.Lock()
+last_failure = 0.0
+
+
+@app.post("/login")
+def login(data: Login, request: Request):
+    global last_failure
+    if request.headers.get("x-frame") != "login":
+        raise HTTPException(403)
+    with login_lock, lock:
+        now = time.monotonic()
+        if now - last_failure < 1:
+            raise HTTPException(429, "Bitte kurz warten")
+        auth = json.loads(AUTH.read_text())
+        if len(data.password) > 100 or not hmac.compare_digest(
+                digest(data.password, auth["salt"]), auth["hash"]):
+            last_failure = now
+            raise HTTPException(401, "Passwort falsch")
+        for key in list(sessions):
+            if sessions[key] <= now:
+                sessions.pop(key, None)
+        token = secrets.token_urlsafe(32)
+        sessions[token] = now + 43200
+        return {"token": token}
+
+
+@app.post("/logout", dependencies=[Depends(admin)])
+def logout(request: Request):
+    sessions.pop(request.headers["x-frame"], None)
+
+
+@app.get("/state", dependencies=[Depends(display)])
+def state():
+    return catalog()
+
+
+@app.get("/manage", dependencies=[Depends(admin)])
+def manage():
+    status = Path("/run/picture-frame-update/status")
+    return dict(**catalog(True), hostname=socket.gethostname(),
+                update=status.read_text().strip() if status.exists() else "")
+
+
+@app.get("/preview/{name}", dependencies=[Depends(admin)])
+def preview(name: str):
+    from io import BytesIO
+    from fastapi.responses import Response
+    p = target(name)
+    if not p.is_file():
+        raise HTTPException(404)
+    if p.suffix.lower() in VIDEOS:
+        jpg = CACHE / (stamp(p.stat()) + ".jpg")
+        if not jpg.exists():
+            raise HTTPException(404)
+        return FileResponse(jpg)
+    try:
+        with Image.open(p, formats=["PNG", "JPEG", "WEBP"]) as im:
+            if im.width * im.height > 32000000:
+                raise ValueError()
+            im.thumbnail((480, 360))
+            buf = BytesIO()
+            ImageOps.exif_transpose(im).convert("RGB").save(buf, "JPEG")
+            return Response(buf.getvalue(), media_type="image/jpeg")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(422)
+
+
+@app.get("/image/{name}", dependencies=[Depends(display)])
+def image(name: str):
+    p = target(name)
+    if p.suffix.lower() in VIDEOS and p.is_file():
+        video = CACHE / (stamp(p.stat()) + ".mp4")
+        if video.is_file():
+            return FileResponse(video, media_type="video/mp4")
+        raise HTTPException(404)
+    if not p.is_file() or p.stat().st_size > MAX:
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/" + TYPES[p.suffix.lower()].lower())
+
+
+@app.put("/image/{name}", dependencies=[Depends(admin)])
+async def upload(name: str, request: Request):
+    path = target(name)
+    video = path.suffix.lower() in VIDEOS
+    with tempfile.NamedTemporaryFile(dir=DATA, delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            async for chunk in request.stream():
+                if f.tell() + len(chunk) > (VIDEO_MAX if video else MAX):
+                    raise HTTPException(413, "Maximal 40 MiB pro Bild und 512 MiB pro Video")
+                f.write(chunk)
+            f.flush()
+            os.fsync(f.fileno())
+            f.close()
+            from starlette.concurrency import run_in_threadpool
+            if video:
+                if not tmp.stat().st_size:
+                    raise HTTPException(400, "Leere Datei")
+            else:
+                await run_in_threadpool(validate, tmp, path)
+            tmp.chmod(0o660)
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return {"saved": name}
+
+
+def validate(tmp, path):
+    try:
+        with Image.open(tmp, formats=["PNG", "JPEG", "WEBP"]) as im:
+            if im.format != TYPES[path.suffix.lower()] or im.width * im.height > 32000000:
+                raise ValueError()
+            im.load()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, SyntaxError):
+        raise HTTPException(400, "Bild defekt, falsches Format oder über 32 Megapixel")
+
+
+@app.delete("/image/{name}", dependencies=[Depends(admin)])
+def delete(name: str):
+    target(name).unlink(missing_ok=True)
+
+
+@app.put("/settings", dependencies=[Depends(admin)])
+def settings(data: Settings):
+    if not 0 <= data.duration <= 5000 or not 0 <= data.gap <= 60:
+        raise HTTPException(400, "Ungültige Übergangs- oder Pausendauer")
+    if not 1 <= data.seconds <= 86400 or not re.fullmatch("#[0-9a-fA-F]{6}", data.background):
+        raise HTTPException(400, "Ungültige Dauer oder Farbe")
+    for name in data.order:
+        target(name)
+    with lock:
+        save(CONFIG, data.dict())
+
+
+@app.post("/system/{action}", dependencies=[Depends(admin)])
+def system(action: str, data: Login):
+    value = data.password
+    if action not in ("password", "hostname", "update", "reboot"):
+        raise HTTPException(404)
+    if action == "password" and not re.fullmatch(r"[^\x00-\x1f]{12,100}", value):
+        raise HTTPException(400, "12 bis 100 Zeichen erforderlich")
+    if action == "hostname" and not re.fullmatch(r"[a-z][a-z0-9-]{0,13}[a-z0-9]", value):
+        raise HTTPException(400, "Hostname mit 2 bis 15 Zeichen erforderlich")
+    with lock:
+        try:
+            subprocess.run(["sudo", "-n", "/usr/local/sbin/frame-control", action],
+                           input=value, text=True, timeout=25, check=True)
+        except subprocess.SubprocessError:
+            raise HTTPException(503, "Systemaktion fehlgeschlagen")
+        if action == "password":
+            set_password(value)
+    return {"ok": True}
