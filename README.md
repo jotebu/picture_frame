@@ -1,4 +1,4 @@
-# picture_frame · 0.3.0
+# picture_frame · 0.3.1
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -29,12 +29,22 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 
 **Netzwerkgrenze** Das Dashboard verwendet HTTP ohne Transportverschlüsselung. Nur in einem vertrauenswürdigen, abgeschotteten LAN verwenden. Keine Portweiterleitung ins Internet. Für entfernten Zugriff VPN oder HTTPS mit einem geeigneten Reverse Proxy einsetzen. Das lokale Display vertraut ausschließlich auf die Loopback-Verbindung mit dem lokalen Host-Header. Port 8080 nicht über einen Proxy unter diesem Host-Header weiterreichen.
 
+## Dashboard
+
+Nach dem Login öffnet sich die Mediathek direkt. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Upload-Konten gelangen direkt zum Dateiupload. Der Hell-/Dunkelmodus bleibt auf dem jeweiligen Gerät gespeichert.
+
+**Upgrade von 0.3.0** Für die Kurzadresse im Hotspot einmal im ursprünglichen Klon `git pull --ff-only && sudo bash install.sh` ausführen. Das bereits eingerichtete Hotspot-Passwort bleibt erhalten. Das Dashboard-Update allein aktualisiert nur die Webanwendung. Im Hotspot leitet der WLAN-Dienst HTTP auf Port 80 an 8080 weiter, ausschließlich für wlan0 und 192.168.4.1. Die alte Adresse mit Port 8080 funktioniert weiter. Im normalen Standortnetz bleibt es bei Port 8080.
+
+### Logo auf dem Fernseher
+
+Unter **Einstellungen → Logo** ein PNG, WebP oder JPEG bis 8 MiB und 12 Megapixel auswählen. Die Vorschau zeigt die gewählte Ecke im Quer- oder Hochformat. **Logo speichern** übernimmt das Bild samt Position. Um es zu verschieben, nur die Ecke ändern und erneut speichern. **Entfernen** löscht die Einblendung. Das Logo liegt getrennt von der Mediathek und bleibt bei Videos, Pausen, Übergängen und leerer Mediathek sichtbar. Es hält 3 % Abstand zum Rand und passt proportional in rund 17 % der Breite und 13 % der Höhe. Transparenz bleibt erhalten.
+
 ## WLAN am Standort ohne LAN
 
 **Vor der Abfahrt** die Installation mit Internet abschließen. Beim Setup ein separates, zufälliges Passwort für den Hotspot wählen (12–63 druckbare ASCII-Zeichen). Es bleibt bei erneuter Installation erhalten. Alternativ liest `sudo bash install.sh --hotspot-key-stdin` die erste Zeile der Standardeingabe als Passwort und ersetzt einen vorhandenen Schlüssel. Das Passwort nur lokal bereitstellen. Falls abgefragt, das WLAN-Land passend zum Einsatzort angeben. Den Dashboard-Admin mit dem Einrichtungscode anlegen und die Medien aufspielen. Der Login hat ein eigenes Passwort.
 
 1. Gerät starten. NetworkManager verbindet sich mit bekannten WLANs. Bleibt wlan0 rund 60 Sekunden getrennt, startet der Pi nach einem Scan **Bilderrahmen-Setup** im 2,4-GHz-Band. Ein LAN-Kabel verhindert den Start nicht. Eine bestehende WLAN-Verbindung ohne Internet genügt für den normalen Betrieb.
-2. Handy mit **Bilderrahmen-Setup** verbinden. Die Meldung „Kein Internet“ akzeptieren und im WLAN bleiben. Im Browser [http://192.168.4.1:8080](http://192.168.4.1:8080) öffnen. Bei Problemen mobile Daten oder VPN vorübergehend ausschalten.
+2. Handy mit **Bilderrahmen-Setup** verbinden. Die Meldung „Kein Internet“ akzeptieren und im WLAN bleiben. Im Browser [http://192.168.4.1](http://192.168.4.1) öffnen. Bei Problemen mobile Daten oder VPN vorübergehend ausschalten.
 3. Als Admin unter **Netzwerk** das Standort-WLAN auswählen, Passwort eingeben und **Verbinden und speichern** drücken. Auch manuelle Eingabe und versteckte SSIDs sind möglich. Unterstützt werden persönliche WPA2-PSK-Netze mit DHCPv4 und Passphrasen aus 8–63 druckbaren ASCII-Zeichen. Offene Netze, reine WPA3-SAE-Netze und Firmen-WLAN mit Benutzerzertifikat sind nicht vorgesehen.
 4. Der Hotspot verschwindet beim Wechsel. Nach erfolgreicher Verbindung das Smartphone ins Zielnetz wechseln, über den Hostnamen oder die neue IP anmelden. Bei einem Fehler bis zu ca. einer Minute warten, erneut mit dem Hotspot verbinden und Eingabe korrigieren. Das alte Profil bleibt erhalten. Bei wiederholter Einrichtung derselben SSID können mehrere Profile bestehen. Das aktive Profil ist gekennzeichnet.
 5. Die Netzliste stammt vom letzten Scan. **Netze suchen** unterbricht einen aktiven Hotspot kurz. Danach wieder verbinden. Ohne verbundene Geräte prüft der Pi im Hotspot-Modus alle fünf Minuten bei vorhandenen Profilen auf wieder erreichbare Netze. Für den Rückwechsel ist auch **Verbinden** beim gespeicherten Profil möglich.

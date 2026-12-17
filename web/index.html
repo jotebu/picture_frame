@@ -1,15 +1,24 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bildschirm · picture_frame</title><link rel="stylesheet" href="/assets/style.css"></head>
-<body><header><b><i></i> picture_frame</b><button id="logout" hidden>Abmelden</button></header>
-<form id="login"><h1 id="heading">Anmelden</h1><label id="first" hidden>Einrichtungscode vom Pi<input id="code" autocomplete="off"></label>
+<title>Bilderrahmen</title><link rel="stylesheet" href="/assets/style.css"></head>
+<body><header><div class="brand"><svg width="49" height="38" viewBox="0 0 49 38" fill="none" aria-hidden="true"><rect x="2" y="2" width="45" height="34" rx="6" stroke="currentColor" stroke-width="3"/><path d="M8 29 20 14l9 11 5-6 8 10" fill="currentColor"/><circle cx="34" cy="11" r="4" fill="currentColor"/></svg><span>Bilderrahmen</span></div>
+<h1 id="pageTitle" tabindex="-1">Bilderrahmen</h1>
+<div class="actions"><button aria-label="Zur Mediathek" title="Zur Mediathek" data-page="library" id="homeButton" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg></button><button id="gear" data-page="settings" title="Einstellungen" aria-label="Einstellungen" hidden><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 2 .9L19 4l2 3.5-1.8 1.8.2 2.3L22 13l-1.2 3.8-2.7-.1-1.5 1.7.2 2.5L13 22l-1.2-2-2.3-.3L7.6 21 4.5 18l1-2.4-.8-1.9L2 13V9l2.5-.3 1-2L5 5l3-2 2 1z"/><circle cx="12" cy="12" r="3.6"/></svg></button><button id="theme" title="Darstellung wechseln" aria-label="Darstellung wechseln"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z"/></svg></button>
+<details id="account" hidden><summary aria-label="Kontomenü"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg></summary>
+<div class="menu"><strong id="identity"></strong>
+<button id="logout" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg> Abmelden</button></div></details></div></header>
+<form id="login"><h2 id="heading">Anmelden</h2><label id="first" hidden>Einrichtungscode vom Pi<input id="code" autocomplete="off"></label>
 <label>Benutzername<input id="username" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary" id="submitLogin">Anmelden</button></form>
 <main hidden>
-<div class="row"><div><small id="device"></small><h1>Mediathek</h1></div>
-<label class="primary">＋ Medien hinzufügen<input id="files" type="file" accept=".jpeg,.jpg,.png,.webp,.mov,.mp4,.3gp,.m4v" multiple hidden></label></div>
-<p id="uploadHint" hidden>Wähle Fotos oder Videos von deinem Gerät aus. Bereits vorhandene Dateien können nicht ersetzt werden.</p><div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
-<section id="gallery"></section>
-<form id="settings"><h2>Anzeige</h2><div class="grid">
+<nav id="categories" aria-label="Einstellungen" hidden>
+<button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button data-page="system">Gerät</button>
+</nav>
+<section id="library" hidden class="surface">
+<div class="row"><div><h2 id="mediaTitle">Fotos und Videos</h2><p id="uploadHint" hidden>Lade neue Dateien hoch. Bereits vorhandene Dateien bleiben erhalten.</p></div>
+<button class="primary" id="choose"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg> Medien hinzufügen</button><input id="files" type="file" accept=".jpeg,.jpg,.png,.webp,.mov,.mp4,.3gp,.m4v" multiple hidden></div>
+<div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
+<section id="gallery"></section></div></section>
+<form id="settings" class="surface" hidden><h2>Wiedergabe</h2><div class="grid">
 <label>Bilddauer (s)<input type="number" id="seconds" min="1" max="86400" required></label>
 <label>Drehung<select id="rotation"><option value="0">0° · Querformat</option><option value="90">90° · Hochformat</option><option value="180">180° · Querformat</option><option value="270">270° · Hochformat</option></select></label>
 <label>Bildanpassung<select id="fit"><option value="contain">Vollständig anzeigen</option><option value="cover">Bildschirm füllen</option></select></label>
@@ -21,11 +30,22 @@
 <label>Bildbewegung<select id="motion"><option value="false">Statisch</option><option value="true">Ken Burns · Zoom und Schwenk</option></select></label>
 <label>Videoton<select id="sound"><option value="false">Stumm</option><option value="true">Ton über Systemausgabe</option></select></label>
 </div><p>Videos laufen bis zum Ende. Die Pause zeigt die Hintergrundfarbe. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
-<details id="network"><summary>Netzwerk</summary>
+<form id="branding" class="surface" hidden>
+<h2>Logo auf dem Fernseher</h2>
+<p>Das Logo bleibt auch bei Videos, Bildwechseln und Pausen sichtbar. Für einen transparenten Hintergrund eignet sich eine PNG-Datei.</p>
+<div class="logo-layout">
+<div id="tvPreview" data-corner="tr"><span id="noLogo">Kein Logo</span><img id="logoImage" alt="Logo-Vorschau" hidden></div>
+<div>
+<label>Logo auswählen<input id="logoFile" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
+<small>PNG, WebP oder JPG · max. 8 MiB und 12 Megapixel</small>
+<label>Position<select id="corner"><option value="tl">Oben links</option><option value="tr" selected>Oben rechts</option><option value="bl">Unten links</option><option value="br">Unten rechts</option></select></label>
+<div class="row"><button class="primary">Logo speichern</button><button id="removeLogo" type="button" hidden>Entfernen</button></div>
+</div></div></form>
+<section id="network" class="surface" hidden><h2>WLAN</h2>
 <p id="wifiStatus" aria-live="polite">WLAN-Status wird geladen …</p>
 <p id="wifiMessage"></p>
 <div class="row"><button id="scan">Netze suchen</button><button id="enableAP">Setup-Hotspot starten</button></div>
-<p>Im Setup-WLAN „Bilderrahmen-Setup“ das Dashboard unter http://192.168.4.1:8080 öffnen. Bei einem WLAN-Wechsel oder einer Suche kann die Verbindung kurz abbrechen.</p>
+<p>Im WLAN „Bilderrahmen-Setup“ genügt die Adresse <a href="http://192.168.4.1">192.168.4.1</a>. Bei einem WLAN-Wechsel oder einer Suche kann die Verbindung kurz abbrechen.</p>
 <form id="joinWifi">
 <label>Gefundene Netze · letzter Scan<select id="visibleNetworks"><option value="">WLAN auswählen oder Namen eingeben</option></select></label>
 <div class="grid"><label>WLAN-Name (SSID)<input id="ssid" required maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
@@ -36,16 +56,15 @@
 <h3>Gespeicherte WLANs</h3><div id="profiles"></div>
 <form id="changeKey"><label>Neues Hotspot-Passwort<input id="apKey" type="password" autocomplete="new-password" required minlength="12" maxlength="63" placeholder="12 bis 63 Zeichen"></label>
 <button>Hotspot-Passwort ändern</button></form>
-</details>
-<details><summary>Gerät und Zugang</summary>
-<p>Administrator</p>
+</section>
+<section id="system" class="surface" hidden><h2>Gerät und Zugang</h2><p id="hardware"></p>
 <div class="grid"><label>Gerätename<input id="hostname" maxlength="15"><button data-action="hostname">Namen ändern</button></label>
 <label>Neues Passwort<input type="password" id="password" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"><button data-action="password">Passwort ändern</button></label></div>
 <p id="status"></p><button data-action="update">GitHub-Update starten</button> <button data-action="reboot">Neu starten</button>
-</details><details><summary>Upload-Benutzer</summary>
+</section><section id="members" class="surface" hidden><h2>Upload-Benutzer</h2>
 <p>Diese Konten dürfen ausschließlich neue Medien hochladen. Hochgeladene Medien werden automatisch angezeigt.</p>
 <div id="users"></div>
 <form id="newuser"><div class="grid"><label>Benutzername<input id="newname" autocapitalize="none" spellcheck="false" required autocomplete="off"></label>
 <label>Passwort<input type="password" id="newpass" required minlength="12" maxlength="100" autocomplete="new-password"></label></div>
-<button class="primary">Benutzer anlegen</button></form></details></div></main><output hidden></output>
+<button class="primary">Benutzer anlegen</button></form></section><footer id="device"></footer></main><output hidden></output>
 <script src="/assets/admin.js"></script></body></html>

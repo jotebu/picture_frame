@@ -98,7 +98,7 @@ fi
 curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/health
 echo
 echo 'Ohne Standort-WLAN nach rund 60 Sekunden mit Bilderrahmen-Setup verbinden.'
-echo 'Setup-Dashboard http://192.168.4.1:8080'
+echo 'Setup-Dashboard http://192.168.4.1'
 echo "Dashboard http://$(hostname).local:8080"
 if [[ -f $data/setup-code ]]; then echo "Einrichtungscode: $(cat "$data/setup-code")"; fi
 echo 'Installation abgeschlossen. Bitte mit sudo reboot neu starten.'

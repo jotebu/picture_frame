@@ -189,7 +189,7 @@ def catalog(manage=False):
     names = list(dict.fromkeys([n for n in cfg.order if n in found] +
                                sorted(found, key=str.casefold)))
     cfg.order = names
-    return dict(settings=cfg.dict(), images=found, videos=videos, version=VERSION)
+    return dict(settings=cfg.dict(), images=found, videos=videos, version=VERSION, logo=logo_info())
 
 
 @app.middleware("http")
@@ -310,10 +310,29 @@ def state():
     return catalog()
 
 
+def sensor_value(path):
+    try:
+        return int(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def fan_rpm():
+    for path in Path("/sys/class/hwmon").glob("hwmon*/fan1_input"):
+        try:
+            if (path.parent / "name").read_text().strip() in ("pwmfan", "pwm_fan", "pwm-fan"):
+                return sensor_value(path)
+        except OSError:
+            continue
+    return None
+
+
 @app.get("/manage", dependencies=[Depends(admin)])
 def manage():
     status = Path("/run/picture-frame-update/status")
-    return dict(**catalog(True), users=[name for name, info in accounts().items() if info["role"] == "upload"], hostname=socket.gethostname(),
+    temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
+    return dict(**catalog(True), rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
+                users=[name for name, info in accounts().items() if info["role"] == "upload"], hostname=socket.gethostname(),
                 update=status.read_text().strip() if status.exists() else "")
 
 
@@ -486,3 +505,74 @@ def wifi_status():
 @app.post("/wifi/{action}", dependencies=[Depends(admin)])
 def wifi_action(action: Literal["scan", "connect", "forget", "use", "hotspot", "key"], data: WifiRequest):
     return wifi_call(dict(action=action, **data.dict()))
+
+
+Corner = Literal["tl", "tr", "bl", "br"]
+
+
+def logo_info():
+    with lock:
+        try:
+            revision = stamp((DATA / "logo.png").stat())
+        except FileNotFoundError:
+            return None
+        cfg = DATA / "logo.json"
+        return {"revision": revision, "corner": json.loads(cfg.read_text()) if cfg.exists() else "tr"}
+
+
+@app.get("/logo", dependencies=[Depends(display)])
+def read_logo():
+    path = DATA / "logo.png"
+    if not path.is_file():
+        raise HTTPException(404, "Kein Logo hochgeladen")
+    return FileResponse(path, media_type="image/png")
+
+
+def prepare_logo(payload):
+    from io import BytesIO
+    try:
+        with Image.open(BytesIO(payload), formats=["PNG", "JPEG", "WEBP"]) as img:
+            if img.width * img.height > 12000000:
+                raise ValueError()
+            img.thumbnail((1600, 1000))
+            return ImageOps.exif_transpose(img).convert("RGBA")
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise HTTPException(400, "Ungültiges Logo oder mehr als 12 Megapixel")
+
+
+@app.put("/logo", dependencies=[Depends(admin)])
+async def store_logo(request: Request, corner: Corner):
+    from starlette.concurrency import run_in_threadpool
+    payload = bytearray()
+    async for chunk in request.stream():
+        if len(payload) + len(chunk) > 8 * 1024**2:
+            raise HTTPException(413, "Logo darf maximal 8 MiB groß sein")
+        payload.extend(chunk)
+    path = DATA / "logo.png"
+    if payload:
+        image = await run_in_threadpool(prepare_logo, payload)
+        with tempfile.NamedTemporaryFile(dir=DATA, delete=False) as out:
+            tmp = Path(out.name)
+            try:
+                await run_in_threadpool(image.save, out, "PNG")
+                out.flush()
+                os.fsync(out.fileno())
+                out.close()
+                with lock:
+                    os.replace(tmp, path)
+                    save(DATA / "logo.json", corner)
+            finally:
+                tmp.unlink(missing_ok=True)
+    else:
+        with lock:
+            if not path.exists():
+                raise HTTPException(400, "Zuerst ein Logo auswählen")
+            save(DATA / "logo.json", corner)
+    return logo_info()
+
+
+@app.delete("/logo", dependencies=[Depends(admin)])
+def delete_logo():
+    with lock:
+        (DATA / "logo.png").unlink(missing_ok=True)
+        (DATA / "logo.json").unlink(missing_ok=True)

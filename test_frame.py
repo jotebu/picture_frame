@@ -49,13 +49,29 @@ class FrameTests(unittest.TestCase):
         url = "/image/example.png"
         self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
         self.assertEqual(self.client.put(url,headers=guest,content=buf.getvalue()).status_code,409)
-        for method,path in [("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("GET",url),("DELETE",url),("POST","/users"),
+        for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("GET",url),("DELETE",url),("POST","/users"),
                             ("PUT","/settings"),("POST","/system/reboot")]:
             self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
         second = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]
         self.client.post("/logout", headers={"x-frame":second}).raise_for_status()
         self.client.delete("/users/guest",headers=self.auth).raise_for_status()
         self.assertEqual(self.client.get("/me",headers=guest).status_code,401)
+
+    def test_logo(self):
+        buf = io.BytesIO()
+        Image.new("RGBA", (40,20), (0,100,150,80)).save(buf, "PNG")
+        before = app.catalog()["settings"]["order"]
+        self.client.put("/logo?corner=tl", headers=self.auth, content=buf.getvalue()).raise_for_status()
+        self.assertEqual(app.catalog()["settings"]["order"], before)
+        for corner in ["tl","tr","bl","br"]:
+            self.client.put("/logo?corner=" + corner, headers=self.auth).raise_for_status()
+            self.assertEqual(app.catalog()["logo"]["corner"], corner)
+        self.assertEqual(self.client.put("/logo?corner=no", headers=self.auth).status_code,422)
+        self.assertEqual(self.client.put("/logo?corner=br", headers=self.auth,content=b"bad").status_code,400)
+        img = Image.open(io.BytesIO(self.client.get("/logo",headers=self.auth).content))
+        self.assertEqual(img.getpixel((0,0))[3],80)
+        self.client.delete("/logo",headers=self.auth).raise_for_status()
+        self.assertIsNone(app.catalog()["logo"])
 
     def test_auth(self):
         for url in ("/state", "/manage", "/image/x.jpg", "/show"):

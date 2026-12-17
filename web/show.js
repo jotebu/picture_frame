@@ -1,4 +1,31 @@
 const stage = document.querySelector('main')
+const screenBox=document.querySelector('#screen')
+const logoBox=document.querySelector('#logo')
+let logoRevision, loadingLogo, logoCorner
+function updateLogo(info){
+  if(!info){
+    if(logoRevision || loadingLogo) logoBox.replaceChildren()
+    logoRevision=loadingLogo=null
+    return
+  }
+  logoCorner=info.corner
+  logoBox.dataset.corner=logoCorner
+  const align=img=>img.style.objectPosition=(logoCorner.endsWith('l')?'left':'right')+' '+(logoCorner.startsWith('t')?'top':'bottom')
+  if(logoBox.lastChild) align(logoBox.lastChild)
+  if(info.revision===logoRevision || info.revision===loadingLogo) return
+  loadingLogo=info.revision
+  const img=new Image()
+  img.alt=''
+  img.onload=()=>{
+    if(loadingLogo!==info.revision) return
+    align(img)
+    logoBox.replaceChildren(img)
+    logoRevision=info.revision
+    loadingLogo=null
+  }
+  img.onerror=()=>{if(loadingLogo===info.revision) loadingLogo=null}
+  img.src='/logo?v='+encodeURIComponent(info.revision)
+}
 let current, signature, started = 0, queue = [], previous, version
 const bad = new Map()
 function shuffle(items) {
@@ -64,13 +91,14 @@ async function prepare(src,video,s) {
 async function tick() {
   const response=await fetch('/state',{signal:AbortSignal.timeout(6000)})
   if (!response.ok) return
-  const {settings:s,images,videos,version:v}=await response.json()
+  const {settings:s,images,videos,version:v,logo}=await response.json()
   if (version && version!==v) return location.reload()
   version=v
+  updateLogo(logo)
   const vertical=s.rotation%180!==0
-  stage.style.width=vertical?'100vh':'100vw'
-  stage.style.height=vertical?'100vw':'100vh'
-  stage.style.transform='translate(-50%,-50%) rotate('+s.rotation+'deg)'
+  screenBox.style.width=vertical?'100vh':'100vw'
+  screenBox.style.height=vertical?'100vw':'100vh'
+  screenBox.style.transform='translate(-50%,-50%) rotate('+s.rotation+'deg)'
   document.body.style.background=s.background
   const el=stage.lastChild
   if (el) {

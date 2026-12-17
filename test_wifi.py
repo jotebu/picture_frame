@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch, Mock
 
 from deploy import wifi as w
+from deploy.wifi import guard as apply_guard
 
 
 class WifiTests(unittest.TestCase):
@@ -89,3 +90,14 @@ class WifiTests(unittest.TestCase):
         self.assertTrue(data["hotspot"])
         self.assertEqual(data["ip"], ["192.168.4.1"])
         self.assertEqual(data["saved"], [{"uuid":"abc", "name":"Test"}])
+
+    def test_setup_http_redirect(self):
+        with patch.object(w.subprocess, "run") as call:
+            call.return_value.returncode = 1
+            apply_guard(True)
+            rules = call.call_args.kwargs["input"]
+            self.assertIn('iifname "wlan0" ip daddr 192.168.4.1 tcp dport 80 redirect to :8080', rules)
+            self.assertIn('iifname "wlan0" drop', rules)
+            call.return_value.returncode = 0
+            apply_guard(False)
+            self.assertEqual(call.call_args.args[0], ["nft","delete","table","inet","frame_setup"])

@@ -16,7 +16,19 @@ function exit() {
   $('users').replaceChildren()
   model=null
   $('password').value=''
-  $('network').open=false
+  $('account').hidden=true
+  $('account').open=false
+  $('homeButton').hidden=true
+  $('gear').hidden=true
+  $('categories').hidden=true
+  $('pageTitle').textContent='Bilderrahmen'
+  document.title='Bilderrahmen'
+  history.replaceState(null,'',location.pathname)
+  $('identity').textContent=''
+  $('visibleNetworks').length=1
+  delete $('visibleNetworks').dataset.last
+  wifiState=null
+  clearBrand()
   $('joinWifi').reset()
   $('changeKey').reset()
   $('profiles').replaceChildren()
@@ -38,7 +50,7 @@ async function api(url, method='GET', data) {
     const reason=(await r.json().catch(()=>({}))).detail
     throw Error(typeof reason==='string'?reason:'Aktion fehlgeschlagen ('+r.status+')')
   }
-  return url.startsWith('/preview/')?r.blob():r.json()
+  return url.startsWith('/preview/')||(url==='/logo'&&method==='GET')?r.blob():r.json()
 }
 const run=fn=>async e=>{
   e?.preventDefault()
@@ -62,21 +74,30 @@ function button(label,title,fn,disabled=false) {
   return b
 }
 async function refresh(full=false) {
+  const session=token
   const identity=await api('/me')
+  if(!session||session!==token) return
   role=identity.role
+  $('identity').textContent=identity.username
+  $('account').hidden=false
   $('panel').hidden=role!=='admin'
   $('uploadHint').hidden=role==='admin'
   if(role!=='admin') {
     $('login').hidden=true
     document.querySelector('main').hidden=$('logout').hidden=false
     $('device').textContent=identity.username+' · Upload'
+    if(full) showPage()
     return
   }
   const data=await api('/manage')
+  if(session!==token) return
   model=data
   $('login').hidden=true
   document.querySelector('main').hidden=$('logout').hidden=false
   $('device').textContent=data.hostname+'   /   v'+data.version
+  $('hardware').textContent=[data.hostname,'Version '+data.version,
+    data.temperature!=null?'CPU '+data.temperature.toLocaleString('de-DE')+' °C':'',
+    data.rpm!=null?'Lüfter '+data.rpm.toLocaleString('de-DE')+' U/min':''].filter(Boolean).join(' · ')
   $('users').replaceChildren()
   for (const username of data.users) {
     const row=document.createElement('p')
@@ -93,6 +114,7 @@ async function refresh(full=false) {
   $('status').textContent=data.update
   if (full) {
     $('hostname').value=data.hostname
+    showPage()
     for(const [key,value] of Object.entries(data.settings)) if($(key)) $(key).value=value
   }
   const order=data.settings.order
@@ -137,6 +159,7 @@ $('login').onsubmit=run(async()=>{
     $('code').value=''
     showSetup(false)
   }
+  history.replaceState(null,'',location.pathname)
   token=sessionStorage.token=(await api('/login','POST',credentials)).token
   $('pass').value=''
   await refresh(true)
@@ -196,7 +219,7 @@ setInterval(()=>{if(token && role==='admin') refresh().catch(()=>{})},7000)
 
 let wifiState, querying=false
 async function wifiRefresh() {
-  if(role!=='admin' || !$('network').open || querying) return
+  if(role!=='admin' || $('network').hidden || querying) return
   querying=true
   try {
     const s=await api('/wifi')
@@ -242,10 +265,111 @@ async function wifiSend(action,data={}) {
   notice('WLAN-Auftrag angenommen')
   setTimeout(wifiRefresh,4500)
 }
-$('network').ontoggle=wifiRefresh
+
 $('visibleNetworks').onchange=e=>{$('ssid').value=e.target.value}
 $('scan').onclick=run(()=>wifiSend('scan'))
 $('enableAP').onclick=run(()=>wifiSend('hotspot'))
 $('joinWifi').onsubmit=run(()=>wifiSend('connect',{ssid:$('ssid').value,password:$('wifiKey').value,hidden:$('hiddenWifi').value==='yes'}))
 $('changeKey').onsubmit=run(()=>wifiSend('key',{password:$('apKey').value}))
 setInterval(wifiRefresh,12000)
+
+const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
+function showPage(){
+  if(!role) return
+  const hash=location.hash.slice(1)
+  const page=role==='admin'?(Object.hasOwn(titles,hash)?hash:'library'):'library'
+  for(const name of Object.keys(titles)) $(name).hidden=name!==page
+  $('account').open=false
+  const library=page==='library'
+  $('homeButton').hidden=library
+  $('gear').hidden=!library||role!=='admin'
+  $('categories').hidden=library
+  for (const tab of $('categories').children) tab.setAttribute('aria-current',tab.dataset.page===page?'page':'false')
+  $('pageTitle').textContent=role==='admin'?(library?'Mediathek':'Einstellungen'):'Medien hochladen'
+  document.title=titles[page]+' · Bilderrahmen'
+  $('pageTitle').focus({preventScroll:true})
+  window.scrollTo(0,0)
+  if(page==='network') wifiRefresh()
+  if(page==='branding') run(loadBrand)()
+}
+for(const b of document.querySelectorAll('[data-page]')) b.onclick=()=>{
+  if(role!=='admin')return
+  if(location.hash==='#'+b.dataset.page) showPage()
+  else location.hash=b.dataset.page
+}
+window.addEventListener('hashchange',showPage)
+$('choose').onclick=()=>$('files').click()
+document.addEventListener('click',e=>{if(!$('account').contains(e.target)) $('account').open=false})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('account').open) $('account').open=false;else if(role==='admin') location.hash='library'}})
+function setTheme(value){
+  document.documentElement.dataset.theme=value
+  $('theme').setAttribute('aria-pressed',String(value==='light'))
+  $('theme').title=value==='light'?'Dunkle Ansicht':'Helle Ansicht'
+}
+setTheme(localStorage.frameTheme==='light'?'light':'dark')
+$('theme').onclick=()=>{
+  localStorage.frameTheme=document.documentElement.dataset.theme==='dark'?'light':'dark'
+  setTheme(localStorage.frameTheme)
+}
+
+let brandUrl, brandLoad=0
+function clearBrand(){
+  brandLoad++
+  if(brandUrl) URL.revokeObjectURL(brandUrl)
+  brandUrl=null
+  $('branding').reset()
+  $('logoImage').removeAttribute('src')
+  $('logoImage').hidden=true
+  $('noLogo').hidden=false
+  $('removeLogo').hidden=true
+}
+function previewLogo(blob){
+  if(brandUrl) URL.revokeObjectURL(brandUrl)
+  brandUrl=URL.createObjectURL(blob)
+  $('logoImage').src=brandUrl
+  $('logoImage').hidden=false
+  $('noLogo').hidden=true
+}
+function positionLogo(){
+  const pos=$('corner').value
+  $('tvPreview').dataset.corner=pos
+  $('logoImage').style.objectPosition=(pos.endsWith('l')?'left':'right')+' '+(pos.startsWith('t')?'top':'bottom')
+}
+async function loadBrand(){
+  clearBrand()
+  const request=brandLoad
+  const portrait=model.settings.rotation%180!==0
+  $('tvPreview').classList.toggle('portrait',portrait)
+  $('corner').value=model.logo?.corner||'tr'
+  positionLogo()
+  if(!model.logo) return
+  $('removeLogo').hidden=false
+  const blob=await api('/logo')
+  if(request===brandLoad && role==='admin') previewLogo(blob)
+}
+$('corner').onchange=positionLogo
+$('logoFile').onchange=run(async()=>{
+  const file=$('logoFile').files[0]
+  if(!file) return loadBrand()
+  if(!file.size||file.size>8*1024*1024||!/[.](png|jpe?g|webp)$/i.test(file.name)){
+    await loadBrand()
+    throw Error('Bitte eine PNG-, JPG- oder WebP-Datei bis 8 MiB auswählen.')
+  }
+  brandLoad++
+  previewLogo(file)
+})
+$('branding').onsubmit=run(async()=>{
+  const file=$('logoFile').files[0]
+  if(!file && !model.logo) throw Error('Bitte zuerst ein Logo auswählen.')
+  await api('/logo?corner='+$('corner').value,'PUT',file)
+  await refresh()
+  await loadBrand()
+  notice('Logo gespeichert')
+})
+$('removeLogo').onclick=run(async()=>{
+  if(!confirm('Logo von der Anzeige entfernen?')) return
+  await api('/logo','DELETE')
+  await refresh()
+  await loadBrand()
+  notice('Logo entfernt')
+})

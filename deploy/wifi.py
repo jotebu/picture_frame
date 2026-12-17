@@ -137,9 +137,18 @@ def guard(enabled):
     # NetworkManager shared mode supplies DHCP. Never bridge clients into the LAN.
     table = ["nft", "list", "table", "inet", "frame_setup"]
     exists = subprocess.run(table, capture_output=True, timeout=5).returncode == 0
-    if enabled and not exists:
-        subprocess.run(["nft", "-f", "-"], input="""
+    if enabled and exists:
+        # Upgrade an already running setup hotspot from 0.3.0 without disconnecting clients.
+        if subprocess.run(["nft", "list", "chain", "inet", "frame_setup", "dashboard"],
+                          capture_output=True, timeout=5).returncode == 0:
+            return
+    if enabled:
+        subprocess.run(["nft", "-f", "-"], input=("delete table inet frame_setup\n" if exists else "") + """
 table inet frame_setup {
+ chain dashboard {
+  type nat hook prerouting priority dstnat; policy accept;
+  iifname "wlan0" ip daddr 192.168.4.1 tcp dport 80 redirect to :8080
+ }
  chain isolate {
   type filter hook forward priority -20; policy accept;
   iifname "wlan0" drop
