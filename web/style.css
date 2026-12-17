@@ -148,3 +148,16 @@ main:not([hidden]):has(#library:not([hidden]) #panel:not([hidden]) #gallery>arti
   .librarySpace progress{min-width:0;flex:1}
   #library:not([hidden])~footer{padding-block:2px}
 }
+
+/* Center the existing icon above the sign-in form only. */
+body:has(> #login:not([hidden])) > header{
+  display:flex;justify-content:center;padding:clamp(20px,8vh,92px) 4% 0
+}
+body:has(> #login:not([hidden])) > header .brand img{width:clamp(84px,14vmin,116px)}
+body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){display:none}
+#login:not([hidden]){margin-top:clamp(18px,4vh,42px)}
+@media(max-height:500px){
+  body:has(> #login:not([hidden])) > header{padding-top:10px}
+  body:has(> #login:not([hidden])) > header .brand img{width:64px}
+  #login:not([hidden]){margin-top:10px}
+}
