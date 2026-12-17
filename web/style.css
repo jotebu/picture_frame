@@ -15,3 +15,5 @@ strong,article small{display:block;margin:10px 0;white-space:nowrap;overflow:hid
 article button{padding:7px 12px;margin-right:5px}article button:last-child{float:right;color:#a03736;margin:0;font-size:14px}
 input:not([hidden]),select{display:block;width:100%;margin:6px 0 16px;height:46px}summary{font-size:18px}output{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#122539;color:white;padding:14px 22px;border-radius:12px;max-width:95%;overflow-wrap:anywhere}
 @media(max-width:550px){main{margin-top:20px}.row{margin-bottom:14px}details button{margin-bottom:8px}}
+
+[hidden]{display:none!important}#login h1{font-size:1.55rem}

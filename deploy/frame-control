@@ -14,9 +14,7 @@ if len(sys.argv) != 2:
     sys.exit(1)
 action = sys.argv[1]
 value = sys.stdin.read(512)
-if action == "password" and re.fullmatch(r"[^\x00-\x1f]{12,100}", value):
-    run("/usr/bin/smbpasswd", "-s", "-a", "framebilder", value=value+"\n"+value+"\n")
-elif action == "hostname" and re.fullmatch(r"[a-z][a-z0-9-]{0,13}[a-z0-9]", value):
+if action == "hostname" and re.fullmatch(r"[a-z][a-z0-9-]{0,13}[a-z0-9]", value):
     old = socket.gethostname()
     hosts = Path("/etc/hosts")
     text = re.sub(r"(?m)^(127\.0\.1\.1[ \t]+)" + re.escape(old) + r"(?=\s|$)",

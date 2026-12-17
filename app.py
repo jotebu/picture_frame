@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("FRAME_DATA", "/var/lib/picture-frame"))
 MEDIA = DATA / "bilder"
 CONFIG = DATA / "settings.json"
-AUTH = DATA / "auth.json"
+AUTH = DATA / "users.json"
+SETUP = DATA / "setup-code"
 VERSION = (ROOT / "VERSION").read_text().strip()
 TYPES = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
 VIDEOS = {'.mp4', '.mov', '.m4v', '.3gp'}
@@ -56,20 +57,37 @@ def save(path, data):
     os.replace(f.name, path)
 
 
-def set_password(password):
+def accounts():
+    return json.loads(AUTH.read_text()) if AUTH.exists() else {}
+
+
+def account(data, role):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{1,31}", data.username):
+        raise HTTPException(400, "Benutzername mit 2 bis 32 Zeichen, a–z, 0–9, Punkt, Bindestrich oder Unterstrich")
+    if not 12 <= len(data.password) <= 100:
+        raise HTTPException(400, "Passwort mit 12 bis 100 Zeichen erforderlich")
     salt = secrets.token_hex(16)
-    save(AUTH, {"salt": salt, "hash": digest(password, salt)})
-    sessions.clear()
+    return {"role": role, "salt": salt, "hash": digest(data.password, salt)}
 
 
 def digest(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1).hex()
 
 
-def admin(request: Request):
+def member(request: Request):
     key = request.headers.get("x-frame", "")
-    if sessions.get(key, 0) <= time.monotonic():
-        raise HTTPException(401, "Bitte anmelden")
+    with lock:
+        expires, user, role = sessions.get(key, (0, "", ""))
+        if expires <= time.monotonic():
+            raise HTTPException(401, "Bitte anmelden")
+        return {"username": user, "role": role}
+
+
+def admin(request: Request):
+    user = member(request)
+    if user["role"] != "admin":
+        raise HTTPException(403, "Nur für Administratoren")
+    return user
 
 
 def display(request: Request):
@@ -123,7 +141,7 @@ def convert_loop():
                 try:
                     subprocess.run([
                         "nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-y",
-                        "-protocol_whitelist", "file", "-threads", "2", "-i", str(path),
+                        "-protocol_whitelist", "file", "-f", "mov", "-threads", "2", "-i", str(path),
                         "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
                         "-vf", "fps=30,scale=w='min(iw,if(gte(iw,ih),1920,1080))':"
                         "h='min(ih,if(gte(iw,ih),1080,1920))':force_original_aspect_ratio=decrease:"
@@ -199,14 +217,32 @@ def assets(name: str):
 
 @app.get("/health")
 def health():
-    return {"version": VERSION, "ready": MEDIA.is_dir() and AUTH.is_file()}
+    return {"version": VERSION, "ready": MEDIA.is_dir() and (AUTH.is_file() or SETUP.is_file())}
 
 
 class Login(BaseModel):
     password: str
+    username: str = ""
+    code: str = ""
 
 
-login_lock = threading.Lock()
+@app.get("/setup")
+def setup():
+    return {"required": not AUTH.exists()}
+
+
+@app.post("/setup")
+def initialize(data: Login, request: Request):
+    with lock:
+        if AUTH.exists() or request.headers.get("x-frame") != "login" or not SETUP.exists():
+            raise HTTPException(403, "Einrichtung nicht verfügbar")
+        if not hmac.compare_digest(data.code.strip().encode(), SETUP.read_bytes().strip()):
+            raise HTTPException(403, "Einrichtungscode falsch")
+        save(AUTH, {data.username: account(data, "admin")})
+        SETUP.unlink(missing_ok=True)
+        return {"ok": True}
+
+
 last_failure = 0.0
 
 
@@ -215,26 +251,55 @@ def login(data: Login, request: Request):
     global last_failure
     if request.headers.get("x-frame") != "login":
         raise HTTPException(403)
-    with login_lock, lock:
+    with lock:
         now = time.monotonic()
         if now - last_failure < 1:
             raise HTTPException(429, "Bitte kurz warten")
-        auth = json.loads(AUTH.read_text())
-        if len(data.password) > 100 or not hmac.compare_digest(
+        auth = accounts().get(data.username)
+        if not auth or len(data.password) > 100 or not hmac.compare_digest(
                 digest(data.password, auth["salt"]), auth["hash"]):
             last_failure = now
-            raise HTTPException(401, "Passwort falsch")
+            raise HTTPException(401, "Benutzername oder Passwort falsch")
         for key in list(sessions):
-            if sessions[key] <= now:
+            if sessions[key][0] <= now:
                 sessions.pop(key, None)
         token = secrets.token_urlsafe(32)
-        sessions[token] = now + 43200
+        sessions[token] = (now + 43200, data.username, auth["role"])
         return {"token": token}
+
+
+@app.get("/me")
+def me(user=Depends(member)):
+    return user
+
+
+@app.post("/users", dependencies=[Depends(admin)])
+def add_user(data: Login):
+    with lock:
+        users = accounts()
+        if data.username in users:
+            raise HTTPException(409, "Benutzer existiert bereits")
+        users[data.username] = account(data, "upload")
+        save(AUTH, users)
+
+
+@app.delete("/users/{name}", dependencies=[Depends(admin)])
+def remove_user(name: str):
+    with lock:
+        users = accounts()
+        if users.get(name, {}).get("role") != "upload":
+            raise HTTPException(400, "Nur Upload-Konten können gelöscht werden")
+        del users[name]
+        save(AUTH, users)
+        for key in list(sessions):
+            if sessions[key][1] == name:
+                sessions.pop(key, None)
 
 
 @app.post("/logout", dependencies=[Depends(admin)])
 def logout(request: Request):
-    sessions.pop(request.headers["x-frame"], None)
+    with lock:
+        sessions.pop(request.headers["x-frame"], None)
 
 
 @app.get("/state", dependencies=[Depends(display)])
@@ -245,7 +310,7 @@ def state():
 @app.get("/manage", dependencies=[Depends(admin)])
 def manage():
     status = Path("/run/picture-frame-update/status")
-    return dict(**catalog(True), hostname=socket.gethostname(),
+    return dict(**catalog(True), users=[name for name, info in accounts().items() if info["role"] == "upload"], hostname=socket.gethostname(),
                 update=status.read_text().strip() if status.exists() else "")
 
 
@@ -286,8 +351,8 @@ def image(name: str):
     return FileResponse(p, media_type="image/" + TYPES[p.suffix.lower()].lower())
 
 
-@app.put("/image/{name}", dependencies=[Depends(admin)])
-async def upload(name: str, request: Request):
+@app.put("/image/{name}")
+async def upload(name: str, request: Request, user=Depends(member)):
     path = target(name)
     video = path.suffix.lower() in VIDEOS
     with tempfile.NamedTemporaryFile(dir=DATA, delete=False) as f:
@@ -307,7 +372,15 @@ async def upload(name: str, request: Request):
             else:
                 await run_in_threadpool(validate, tmp, path)
             tmp.chmod(0o660)
-            os.replace(tmp, path)
+            with lock:
+                member(request)
+                if user["role"] == "admin":
+                    os.replace(tmp, path)
+                else:
+                    try:
+                        os.link(tmp, path)
+                    except FileExistsError:
+                        raise HTTPException(409, "Datei vorhanden. Bitte anders benennen.")
         finally:
             tmp.unlink(missing_ok=True)
     return {"saved": name}
@@ -341,7 +414,7 @@ def settings(data: Settings):
 
 
 @app.post("/system/{action}", dependencies=[Depends(admin)])
-def system(action: str, data: Login):
+def system(action: str, data: Login, request: Request):
     value = data.password
     if action not in ("password", "hostname", "update", "reboot"):
         raise HTTPException(404)
@@ -350,11 +423,16 @@ def system(action: str, data: Login):
     if action == "hostname" and not re.fullmatch(r"[a-z][a-z0-9-]{0,13}[a-z0-9]", value):
         raise HTTPException(400, "Hostname mit 2 bis 15 Zeichen erforderlich")
     with lock:
+        if action == "password":
+            users = accounts()
+            data.username = admin(request)["username"]
+            users[data.username] = account(data, "admin")
+            save(AUTH, users)
+            sessions.clear()
+            return {"ok": True}
         try:
             subprocess.run(["sudo", "-n", "/usr/local/sbin/frame-control", action],
                            input=value, text=True, timeout=25, check=True)
         except subprocess.SubprocessError:
             raise HTTPException(503, "Systemaktion fehlgeschlagen")
-        if action == "password":
-            set_password(value)
     return {"ok": True}

@@ -12,3 +12,4 @@ jobs:
       - run: python -m unittest -v
       - run: for file in web/*.js; do node --check "$file"; done
       - run: for file in *.sh; do bash -n "$file"; done
+      - run: node test_player.js

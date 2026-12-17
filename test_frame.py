@@ -23,17 +23,37 @@ class FrameTests(unittest.TestCase):
         app.MEDIA = base / "bilder"
         app.MEDIA.mkdir()
         app.CACHE = base / "cache"
-        app.set_password("test-only-secret")
+        app.SETUP = base / "setup-code"
+        app.SETUP.write_text("test-only-code")
         cls.client = TestClient(app.app)
         cls.client.__enter__()
+        cls.credentials = {"username": "andy", "password": "test-only-secret", "code": "test-only-code"}
+        cls.client.post("/setup", headers={"x-frame": "login"}, json=cls.credentials).raise_for_status()
         token = cls.client.post("/login", headers={"x-frame": "login"},
-                                json={"password": "test-only-secret"}).json()["token"]
+                                json=cls.credentials).json()["token"]
         cls.auth = {"x-frame": token}
 
     @classmethod
     def tearDownClass(cls):
         cls.client.__exit__(None, None, None)
         cls.tmp.cleanup()
+
+    def test_roles(self):
+        self.assertEqual(self.client.post("/setup", headers={"x-frame":"login"}, json=self.credentials).status_code,403)
+        data = {"username":"guest", "password":"upload-only-test"}
+        self.client.post("/users", headers=self.auth, json=data).raise_for_status()
+        token = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]
+        guest = {"x-frame":token}
+        buf = io.BytesIO()
+        Image.new("RGB",(10,10)).save(buf,"PNG")
+        url = "/image/example.png"
+        self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
+        self.assertEqual(self.client.put(url,headers=guest,content=buf.getvalue()).status_code,409)
+        for method,path in [("GET","/manage"),("GET",url),("DELETE",url),("POST","/users"),
+                            ("PUT","/settings"),("POST","/system/reboot")]:
+            self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
+        self.client.delete("/users/guest",headers=self.auth).raise_for_status()
+        self.assertEqual(self.client.get("/me",headers=guest).status_code,401)
 
     def test_auth(self):
         for url in ("/state", "/manage", "/image/x.jpg", "/show"):

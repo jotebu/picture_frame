@@ -2,11 +2,12 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bildschirm · picture_frame</title><link rel="stylesheet" href="/assets/style.css"></head>
 <body><header><b><i></i> picture_frame</b><button id="logout" hidden>Abmelden</button></header>
-<form id="login"><h1>Anmelden</h1><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
+<form id="login"><h1 id="heading">Anmelden</h1><label id="first" hidden>Einrichtungscode vom Pi<input id="code" autocomplete="off"></label>
+<label>Benutzername<input id="username" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary" id="submitLogin">Anmelden</button></form>
 <main hidden>
 <div class="row"><div><small id="device"></small><h1>Mediathek</h1></div>
 <label class="primary">＋ Medien hinzufügen<input id="files" type="file" accept=".jpeg,.jpg,.png,.webp,.mov,.mp4,.3gp,.m4v" multiple hidden></label></div>
-<div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
+<p id="uploadHint" hidden>Wähle Fotos oder Videos von deinem Gerät aus. Bereits vorhandene Dateien können nicht ersetzt werden.</p><div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
 <section id="gallery"></section>
 <form id="settings"><h2>Anzeige</h2><div class="grid">
 <label>Bilddauer (s)<input type="number" id="seconds" min="1" max="86400" required></label>
@@ -21,9 +22,14 @@
 <label>Videoton<select id="sound"><option value="false">Stumm</option><option value="true">Ton über Systemausgabe</option></select></label>
 </div><p>Videos laufen bis zum Ende. Die Pause zeigt die Hintergrundfarbe. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
 <details><summary>Gerät und Zugang</summary>
-<p id="share"></p><p>Das Passwort gilt für die Weboberfläche und die Freigabe mit dem Benutzer framebilder.</p>
+<p>Administrator</p>
 <div class="grid"><label>Gerätename<input id="hostname" maxlength="15"><button data-action="hostname">Namen ändern</button></label>
 <label>Neues Passwort<input type="password" id="password" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"><button data-action="password">Passwort ändern</button></label></div>
 <p id="status"></p><button data-action="update">GitHub-Update starten</button> <button data-action="reboot">Neu starten</button>
-</details></main><output hidden></output>
+</details><details><summary>Upload-Benutzer</summary>
+<p>Diese Konten dürfen ausschließlich neue Medien hochladen. Hochgeladene Medien werden automatisch angezeigt.</p>
+<div id="users"></div>
+<form id="newuser"><div class="grid"><label>Benutzername<input id="newname" required autocomplete="off"></label>
+<label>Passwort<input type="password" id="newpass" required minlength="12" maxlength="100" autocomplete="new-password"></label></div>
+<button class="primary">Benutzer anlegen</button></form></details></div></main><output hidden></output>
 <script src="/assets/admin.js"></script></body></html>

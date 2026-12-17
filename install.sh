@@ -15,19 +15,11 @@ if id framebilder >/dev/null 2>&1 && [[ ! -f $base/installed ]]; then
     echo 'Benutzer framebilder existiert bereits. Installation abgebrochen.'
     exit 1
 fi
-if [[ ! -f $data/auth.json ]]; then
-    read -rsp 'Neues Passwort für Dashboard und Samba (12–100 Zeichen): ' secret; echo
-    read -rsp 'Passwort wiederholen: ' verify; echo
-    if [[ "$secret" != "$verify" || $(printf %s "$secret" | wc -m) -lt 12 || $(printf %s "$secret" | wc -m) -gt 100 ]]; then
-        echo 'Passwörter stimmen nicht überein oder Länge ungültig.'
-        exit 1
-    fi
-fi
 apt-get update
-apt-get install -y python3-fastapi python3-uvicorn python3-pil chromium ffmpeg samba curl git sudo avahi-daemon
+apt-get install -y python3-fastapi python3-uvicorn python3-pil chromium ffmpeg curl git sudo avahi-daemon
 install -d -m 755 "$base" /etc/systemd/user
 if ! id framebilder >/dev/null 2>&1; then
-    useradd --system --user-group --home-dir "$data" --shell /usr/sbin/nologin framebilder
+    useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin framebilder
 fi
 touch "$base/installed"
 install -d -o framebilder -g framebilder -m 700 "$data" "$data/bilder" "$data/cache"
@@ -38,37 +30,16 @@ chmod -R a+rX "$release"
 install -m 755 deploy/frame-control /usr/local/sbin/frame-control
 install -m 644 deploy/picture-frame*.service /etc/systemd/system/
 install -m 644 deploy/frame-kiosk.service /etc/systemd/user/
-echo 'framebilder ALL=(root) NOPASSWD: /usr/local/sbin/frame-control password, /usr/local/sbin/frame-control hostname, /usr/local/sbin/frame-control update, /usr/local/sbin/frame-control reboot' > "$base/sudoers"
+echo 'framebilder ALL=(root) NOPASSWD: /usr/local/sbin/frame-control hostname, /usr/local/sbin/frame-control update, /usr/local/sbin/frame-control reboot' > "$base/sudoers"
 visudo -cf "$base/sudoers"
 install -m 440 "$base/sudoers" /etc/sudoers.d/picture-frame
-if [[ ! -f $data/auth.json ]]; then
-    printf %s "$secret" | /usr/local/sbin/frame-control password
-    (cd "$release"; printf %s "$secret" | runuser -u framebilder -- python3 -B -c 'import app,sys; app.set_password(sys.stdin.read())')
-    unset secret verify
+if [[ ! -f $data/users.json && ! -f $data/setup-code ]]; then
+    runuser -u framebilder -- python3 -I -c 'import secrets, pathlib, os; os.umask(0o077); pathlib.Path("/var/lib/picture-frame/setup-code").write_text(secrets.token_urlsafe(16))'
 fi
-conf=/etc/samba/smb.conf
-if ! grep -q '^# picture_frame managed$' "$conf"; then
-    if grep -Eiq '^[[:space:]]*\[Bilder\]' "$conf"; then echo 'Freigabe Bilder bereits vorhanden.'; exit 1; fi
-    cp -a "$conf" "$base/smb.conf.before"
-    cat >> "$conf" <<'EOF'
-
-# picture_frame managed
-[Bilder]
-    path = /var/lib/picture-frame/bilder
-    valid users = framebilder
-    guest ok = no
-    read only = no
-    follow symlinks = no
-    create mask = 0660
-    directory mask = 0770
-    wide links = no
-EOF
-fi
-testparm -s "$conf" >/dev/null
 ln -sfn "$release" "$base/current"
 systemctl daemon-reload
-systemctl enable picture-frame smbd avahi-daemon
-systemctl restart picture-frame smbd avahi-daemon
+systemctl enable picture-frame avahi-daemon
+systemctl restart picture-frame avahi-daemon
 raspi-config nonint do_boot_behaviour B4
 raspi-config nonint do_blanking 1
 runuser -u "$desktop" -- mkdir -p "$home/.config/labwc"
@@ -82,5 +53,6 @@ EOF
 fi
 curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/health
 echo
-echo "Dashboard http://$(hostname).local:8080 · Samba-Benutzer framebilder"
+echo "Dashboard http://$(hostname).local:8080"
+if [[ -f $data/setup-code ]]; then echo "Einrichtungscode: $(cat "$data/setup-code")"; fi
 echo 'Installation abgeschlossen. Bitte mit sudo reboot neu starten.'

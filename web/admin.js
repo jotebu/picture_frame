@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id)
-let token=sessionStorage.token, model, timer, stamp
+let token=sessionStorage.token, model, role, timer, stamp
 function notice(message) {
   const box=document.querySelector('output')
   box.textContent=message
@@ -9,12 +9,17 @@ function notice(message) {
 }
 function exit() {
   token=''
+  role=''
+  stamp=null
+  $('panel').hidden=true
+  $('password').value=''
+  $('newuser').reset()
   sessionStorage.removeItem('token')
   $('login').hidden=false
   document.querySelector('main').hidden=$('logout').hidden=true
 }
 async function api(url, method='GET', data) {
-  const headers={'X-Frame':url==='/login'?'login':token}
+  const headers={'X-Frame':['/login','/setup'].includes(url)?'login':token}
   let body=data
   if (data && !(data instanceof File)) {
     body=JSON.stringify(data)
@@ -50,12 +55,34 @@ function button(label,title,fn,disabled=false) {
   return b
 }
 async function refresh(full=false) {
+  const identity=await api('/me')
+  role=identity.role
+  $('panel').hidden=role!=='admin'
+  $('uploadHint').hidden=role==='admin'
+  if(role!=='admin') {
+    $('login').hidden=true
+    document.querySelector('main').hidden=$('logout').hidden=false
+    $('device').textContent=identity.username+' · Upload'
+    return
+  }
   const data=await api('/manage')
   model=data
   $('login').hidden=true
   document.querySelector('main').hidden=$('logout').hidden=false
   $('device').textContent=data.hostname+'   /   v'+data.version
-  $('share').textContent='Windows-Freigabe  \\\\'+data.hostname+'\\Bilder'
+  $('users').replaceChildren()
+  for (const username of data.users) {
+    const row=document.createElement('p')
+    row.className='row'
+    row.textContent=username
+    row.append(button('Entfernen','Konto löschen',async()=>{
+      if(confirm('Konto '+username+' löschen? Die Medien bleiben erhalten.')) {
+        await api('/users/'+encodeURIComponent(username),'DELETE')
+        await refresh()
+      }
+    }))
+    $('users').append(row)
+  }
   $('status').textContent=data.update
   if (full) {
     $('hostname').value=data.hostname
@@ -97,7 +124,13 @@ async function refresh(full=false) {
   })
 }
 $('login').onsubmit=run(async()=>{
-  token=sessionStorage.token=(await api('/login','POST',{password:$('pass').value})).token
+  const credentials={username:$('username').value.trim(),password:$('pass').value}
+  if (!$('first').hidden) {
+    await api('/setup','POST',{...credentials,code:$('code').value})
+    $('code').value=''
+    showSetup(false)
+  }
+  token=sessionStorage.token=(await api('/login','POST',credentials)).token
   $('pass').value=''
   await refresh(true)
 })
@@ -107,7 +140,7 @@ $('files').onchange=run(async()=>{
   const files=Array.from($('files').files), errors=[]
   $('files').value=''
   for(const [i,file] of files.entries()) {
-    if(model.settings.order.includes(file.name) && !confirm(file.name+' ersetzen?')) continue
+    if(role==='admin' && model.settings.order.includes(file.name) && !confirm(file.name+' ersetzen?')) continue
     notice('Upload '+(i+1)+' / '+files.length+' · '+file.name)
     try { await api('/image/'+encodeURIComponent(file.name),'PUT',file) }
     catch(e){errors.push(file.name+' – '+e.message)}
@@ -134,5 +167,22 @@ for (const b of document.querySelectorAll('[data-action]')) b.onclick=run(async(
   notice(action==='update'?'Update gestartet. Nach dem Neustart erneut anmelden.':'Aktion ausgeführt')
   if(action==='hostname') await refresh()
 })
-if(token) run(()=>refresh(true))()
-setInterval(()=>{if(token) refresh().catch(()=>{})},7000)
+function showSetup(required) {
+  $('first').hidden=!required
+  $('code').required=required
+  $('pass').autocomplete=required?'new-password':'current-password'
+  $('heading').textContent=required?'Administrator einrichten':'Anmelden'
+  $('submitLogin').textContent=required?'Admin anlegen':'Anmelden'
+  $('pass').placeholder=required?'Mindestens 12 Zeichen':''
+}
+$('newuser').onsubmit=run(async()=>{
+  await api('/users','POST',{username:$('newname').value.trim(),password:$('newpass').value})
+  $('newuser').reset()
+  await refresh()
+  notice('Benutzer angelegt')
+})
+run(async()=>{
+  showSetup((await api('/setup')).required)
+  if(token) await refresh(true)
+})()
+setInterval(()=>{if(token && role==='admin') refresh().catch(()=>{})},7000)
