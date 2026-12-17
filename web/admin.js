@@ -219,19 +219,56 @@ $('login').onsubmit=run(async()=>{
 })
 $('logout').onclick=run(async()=>{await api('/logout','POST');exit()})
 $('refresh').onclick=run(()=>refresh())
-$('files').onchange=run(async()=>{
-  const files=Array.from($('files').files), errors=[]
-  $('files').value=''
-  for(const [i,file] of files.entries()) {
-    if(role==='admin' && model.settings.order.includes(file.name) && !confirm(file.name+' ersetzen?')) continue
-    notice('Upload '+(i+1)+' / '+files.length+' · '+file.name)
-    try { await api('/image/'+encodeURIComponent(file.name),'PUT',file) }
-    catch(e){errors.push(file.name+' – '+e.message)}
-  }
-  await refresh()
-  if(errors.length) alert(errors.join('\n'))
-  else notice('Upload abgeschlossen')
+const zone=$('dropZone')
+const dropLabel=$('dropTitle').textContent
+zone.onclick=()=>$('files').click()
+function highlightDrop(active){
+  zone.classList.toggle('dragging',active)
+  $('dropTitle').textContent=active?'Loslassen zum Hochladen':dropLabel
+}
+for(const type of ['dragover','drop']) document.addEventListener(type,event=>{
+  const data=event.dataTransfer
+  if(!data || !Array.from(data.types).includes('Files')) return
+  event.preventDefault()
+  const inside=zone.contains(event.target) && role && !zone.disabled
+  highlightDrop(type==='dragover' && !!inside)
+  if(type==='dragover') data.dropEffect=inside?'copy':'none'
+  else if(inside) uploadFiles(Array.from(data.files))
 })
+zone.ondragleave=()=>highlightDrop(false)
+$('files').onchange=()=>{
+  const files=Array.from($('files').files)
+  $('files').value=''
+  return uploadFiles(files)
+}
+async function uploadFiles(files){
+  if(zone.disabled || !role) return
+  if(!files.length) return notice('Bitte einzelne Dateien auswählen.')
+  const session=token, errors=[], added=new Set()
+  const extensions=$('files').accept.split(',')
+  zone.disabled=$('choose').disabled=true
+  try {
+    for(const [i,file] of files.entries()){
+      if(session!==token) return
+      if(!extensions.some(ext=>file.name.toLowerCase().endsWith(ext))){
+        errors.push(file.name+' – Format nicht unterstützt')
+        continue
+      }
+      if(role==='admin' && (model.settings.order.includes(file.name) || added.has(file.name)) &&
+          !confirm(file.name+' ersetzen?')) continue
+      notice('Upload '+(i+1)+' / '+files.length+' · '+file.name)
+      try {
+        await api('/image/'+encodeURIComponent(file.name),'PUT',file)
+        added.add(file.name)
+      } catch(e){errors.push(file.name+' – '+e.message)}
+    }
+    if(session!==token) return
+    await refresh()
+    if(errors.length) alert(errors.join('\n'))
+    else notice(added.size?'Upload abgeschlossen':'Keine Dateien hochgeladen')
+  } catch(err){notice(err.message)}
+  finally {zone.disabled=$('choose').disabled=false}
+}
 function backgroundControls(){
   for(const key of ['blur','dim','feather']){
     $(key+'Value').textContent=$(key).value+(key==='blur'?' px':' %')

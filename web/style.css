@@ -97,3 +97,9 @@ progress{accent-color:var(--action);height:12px;width:100%}
 .themeSwitch input:checked+span{color:var(--inverse);font-weight:700}
 .themeSwitch input:focus-visible+span{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
 @media(prefers-reduced-motion:reduce){.themeSwitch::before{transition:none}}
+
+#dropZone{width:100%;margin-top:16px;padding:20px 12px;border:2px dashed var(--mark);border-radius:14px;gap:14px;color:var(--action);flex-wrap:wrap}
+#dropZone>*{pointer-events:none}
+#dropZone small{display:block;font-weight:400;margin-top:3px}
+#dropZone.dragging{background:var(--action);border-color:var(--action);color:var(--inverse)}
+#dropZone.dragging small{color:inherit}

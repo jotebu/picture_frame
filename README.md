@@ -1,4 +1,4 @@
-# picture_frame · 1.1.2
+# picture_frame · 1.1.3
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -47,7 +47,7 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 
 ## Dashboard
 
-Nach dem Login öffnet sich die Mediathek direkt. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Upload-Konten gelangen direkt zum Dateiupload. Im Kontomenü oben rechts wählen alle Benutzer Dunkel, Hell oder Auto. Auto folgt der Systemeinstellung. Die Auswahl wird im jeweiligen Browser gespeichert. Unter „Passwort ändern“ das bisherige Passwort und zweimal das neue eingeben. Danach nur das betroffene Konto neu anmelden.
+Nach dem Login öffnet sich die Mediathek direkt. Einzelne oder mehrere Fotos und Videos auf die gestrichelte Fläche ziehen und loslassen. Der Upload startet sofort. Alternativ die Fläche anklicken oder antippen und Dateien auswählen. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Upload-Konten gelangen direkt zum Dateiupload. Im Kontomenü oben rechts wählen alle Benutzer Dunkel, Hell oder Auto. Auto folgt der Systemeinstellung. Die Auswahl wird im jeweiligen Browser gespeichert. Unter „Passwort ändern“ das bisherige Passwort und zweimal das neue eingeben. Danach nur das betroffene Konto neu anmelden.
 
 **Upgrade von 0.3.0** Für die Kurzadresse im Hotspot einmal im ursprünglichen Klon `git pull --ff-only && sudo bash install.sh` ausführen. Das bereits eingerichtete Hotspot-Passwort bleibt erhalten. Das Dashboard-Update allein aktualisiert nur die Webanwendung. Im Hotspot leitet der WLAN-Dienst HTTP auf Port 80 an 8080 weiter, ausschließlich für wlan0 und 192.168.4.1. Die alte Adresse mit Port 8080 funktioniert weiter. Im normalen Standortnetz bleibt es bei Port 8080.
 
