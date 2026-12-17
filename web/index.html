@@ -65,10 +65,11 @@
 <div class="grid"><label>Gerätename<input id="hostname" maxlength="15"><button data-action="hostname">Namen ändern</button></label>
 <label>Neues Passwort<input type="password" id="password" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"><button data-action="password">Passwort ändern</button></label></div>
 <p id="status"></p><button data-action="update">GitHub-Update starten</button> <button data-action="reboot">Neu starten</button>
-</section><section id="members" class="surface" hidden><h2>Upload-Benutzer</h2>
-<p>Diese Konten dürfen ausschließlich neue Medien hochladen. Hochgeladene Medien werden automatisch angezeigt.</p>
+</section><section id="members" class="surface" hidden><h2>Benutzer</h2>
+<p><strong>Admin</strong> verwaltet Medien, Einstellungen und Konten. <strong>User</strong> dürfen ausschließlich neue Medien hochladen. Nach einem Rollenwechsel muss sich das betroffene Konto neu anmelden.</p>
 <div id="users"></div>
-<form id="newuser"><div class="grid"><label>Benutzername<input id="newname" autocapitalize="none" spellcheck="false" required autocomplete="off"></label>
-<label>Passwort<input type="password" id="newpass" required minlength="12" maxlength="100" autocomplete="new-password"></label></div>
+<form id="newuser"><h3>Neues Konto</h3><div class="grid"><label>Benutzername<input id="newname" autocapitalize="none" spellcheck="false" required autocomplete="off"></label>
+<label>Passwort<input type="password" id="newpass" required minlength="12" maxlength="100" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"></label>
+<label>Rolle<select id="newrole"><option value="upload">User</option><option value="admin">Admin</option></select></label></div>
 <button class="primary">Benutzer anlegen</button></form></section><footer id="device"></footer></main><output hidden></output>
 <script src="/assets/admin.js"></script></body></html>

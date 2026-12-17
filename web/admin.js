@@ -11,6 +11,7 @@ function exit() {
   token=''
   role=''
   stamp=null
+  userStamp=null
   $('panel').hidden=true
   $('gallery').replaceChildren()
   $('users').replaceChildren()
@@ -73,6 +74,57 @@ function button(label,title,fn,disabled=false) {
   b.onclick=run(fn)
   return b
 }
+let userStamp=null
+function renderUsers(users,current) {
+  const snapshot=JSON.stringify([users,current])
+  if(userStamp===snapshot) return
+  const lastAdmin=users.filter(u=>u.role==='admin').length===1
+  $('users').replaceChildren()
+  for(const {username,role:oldRole} of users) {
+    const self=username===current
+    const path='/users/'+encodeURIComponent(username)
+    const row=document.createElement('div')
+    row.className='member'
+    const name=document.createElement('strong')
+    name.textContent=username+(self?' (du)':'')
+    const select=document.createElement('select')
+    select.setAttribute('aria-label','Rolle von '+username)
+    select.add(new Option('User','upload'))
+    select.add(new Option('Admin','admin'))
+    select.value=oldRole
+    select.disabled=lastAdmin && oldRole==='admin'
+    if(select.disabled) select.title='Mindestens ein Admin muss erhalten bleiben'
+    select.onchange=run(async()=>{
+      const next=select.value
+      const title=next==='admin'?'Admin':'User'
+      const hint=self?'Du wirst abgemeldet und verlierst deine Admin-Rechte.':'Das Konto wird abgemeldet.'
+      if(!confirm(username+' die Rolle „'+title+'“ geben? '+hint)){
+        select.value=oldRole
+        return
+      }
+      select.disabled=true
+      try {
+        await api(path,'PATCH',{role:next})
+        if(self){exit();notice('Rolle geändert. Bitte erneut anmelden.');return}
+        await refresh()
+        notice('Rolle geändert')
+      } catch(error) {
+        select.value=oldRole
+        select.disabled=false
+        throw error
+      }
+    })
+    const remove=button('Entfernen','Konto löschen',async()=>{
+      if(confirm('Konto '+username+' löschen? Die Medien bleiben erhalten.')) {
+        await api(path,'DELETE')
+        await refresh()
+      }
+    },self)
+    row.append(name,select,remove)
+    $('users').append(row)
+  }
+  userStamp=snapshot
+}
 async function refresh(full=false) {
   const session=token
   const identity=await api('/me')
@@ -98,19 +150,7 @@ async function refresh(full=false) {
   $('hardware').textContent=[data.hostname,'Version '+data.version,
     data.temperature!=null?'CPU '+data.temperature.toLocaleString('de-DE')+' °C':'',
     data.rpm!=null?'Lüfter '+data.rpm.toLocaleString('de-DE')+' U/min':''].filter(Boolean).join(' · ')
-  $('users').replaceChildren()
-  for (const username of data.users) {
-    const row=document.createElement('p')
-    row.className='row'
-    row.textContent=username
-    row.append(button('Entfernen','Konto löschen',async()=>{
-      if(confirm('Konto '+username+' löschen? Die Medien bleiben erhalten.')) {
-        await api('/users/'+encodeURIComponent(username),'DELETE')
-        await refresh()
-      }
-    }))
-    $('users').append(row)
-  }
+  renderUsers(data.users,identity.username)
   $('status').textContent=data.update
   if (full) {
     $('hostname').value=data.hostname
@@ -206,7 +246,7 @@ function showSetup(required) {
   $('pass').placeholder=required?'Mindestens 12 Zeichen':''
 }
 $('newuser').onsubmit=run(async()=>{
-  await api('/users','POST',{username:$('newname').value.trim(),password:$('newpass').value})
+  await api('/users','POST',{username:$('newname').value.trim(),password:$('newpass').value,role:$('newrole').value})
   $('newuser').reset()
   await refresh()
   notice('Benutzer angelegt')

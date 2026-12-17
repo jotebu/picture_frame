@@ -38,6 +38,37 @@ class FrameTests(unittest.TestCase):
         cls.client.__exit__(None, None, None)
         cls.tmp.cleanup()
 
+    def test_admin_roles(self):
+        def login(data):
+            response = self.client.post("/login", headers={"x-frame":"login"}, json=data)
+            response.raise_for_status()
+            return {"x-frame":response.json()["token"]}
+
+        data = {"username":"second", "password":"second-test-only", "role":"admin"}
+        url = "/users/second"
+        change = self.client.patch
+        self.assertEqual(change("/users/andy",headers=self.auth,json={"role":"upload"}).status_code,409)
+        self.assertEqual(self.client.delete("/users/andy",headers=self.auth).status_code,409)
+        self.assertEqual(self.client.post("/users",headers=self.auth,json=dict(data,role="invalid")).status_code,422)
+        self.client.post("/users",headers=self.auth,json=data).raise_for_status()
+        second = login(data)
+        listing = self.client.get("/manage",headers=second).json()["users"]
+        self.assertIn({"username":"second","role":"admin"},listing)
+        self.assertTrue(all(set(u)=={"username","role"} for u in listing))
+        self.assertEqual(self.client.delete(url,headers=second).status_code,409)
+        self.assertEqual(change(url,headers=self.auth,json={"role":"bad"}).status_code,422)
+        change(url,headers=self.auth,json={"role":"upload"}).raise_for_status()
+        self.assertEqual(self.client.get("/me",headers=second).status_code,401)
+        guest = login(data)
+        self.assertEqual(self.client.get("/manage",headers=guest).status_code,403)
+        self.assertEqual(change(url,headers=guest,json={"role":"admin"}).status_code,403)
+        change(url,headers=self.auth,json={"role":"admin"}).raise_for_status()
+        self.assertEqual(self.client.get("/me",headers=guest).status_code,401)
+        second = login(data)
+        self.client.get("/manage",headers=second).raise_for_status()
+        self.client.delete(url,headers=self.auth).raise_for_status()
+        self.assertEqual(self.client.get("/me",headers=second).status_code,401)
+
     def test_roles(self):
         self.assertEqual(self.client.post("/setup", headers={"x-frame":"login"}, json=self.credentials).status_code,403)
         data = {"username":"guest", "password":"upload-only-test"}

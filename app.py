@@ -276,27 +276,65 @@ def me(user=Depends(member)):
     return user
 
 
+class NewUser(BaseModel):
+    username: str
+    password: str
+    role: Literal["admin", "upload"] = "upload"
+
+
+class RoleChange(BaseModel):
+    role: Literal["admin", "upload"]
+
+
+def revoke_sessions(name):
+    for key, session in list(sessions.items()):
+        if session[1] == name:
+            sessions.pop(key, None)
+
+
+def check_account_change(users, name):
+    if name not in users:
+        raise HTTPException(404, "Konto nicht gefunden")
+    if users[name]["role"] == "admin" and sum(u["role"] == "admin" for u in users.values()) <= 1:
+        raise HTTPException(409, "Mindestens ein Admin muss erhalten bleiben")
+
+
 @app.post("/users", dependencies=[Depends(admin)])
-def add_user(data: Login):
+def add_user(data: NewUser, request: Request):
     with lock:
+        admin(request)
         users = accounts()
         if data.username in users:
             raise HTTPException(409, "Benutzer existiert bereits")
-        users[data.username] = account(data, "upload")
+        users[data.username] = account(data, data.role)
         save(AUTH, users)
+
+
+@app.patch("/users/{name}", dependencies=[Depends(admin)])
+def change_role(name: str, data: RoleChange, request: Request):
+    with lock:
+        admin(request)
+        users = accounts()
+        if users.get(name, {}).get("role") == data.role:
+            return {"changed": False}
+        check_account_change(users, name)
+        users[name]["role"] = data.role
+        save(AUTH, users)
+        revoke_sessions(name)
+        return {"changed": True}
 
 
 @app.delete("/users/{name}", dependencies=[Depends(admin)])
-def remove_user(name: str):
+def remove_user(name: str, request: Request):
     with lock:
+        current = admin(request)
         users = accounts()
-        if users.get(name, {}).get("role") != "upload":
-            raise HTTPException(400, "Nur Upload-Konten können gelöscht werden")
+        check_account_change(users, name)
+        if current["username"] == name:
+            raise HTTPException(409, "Das eigene Konto kann nicht gelöscht werden")
         del users[name]
         save(AUTH, users)
-        for key in list(sessions):
-            if sessions[key][1] == name:
-                sessions.pop(key, None)
+        revoke_sessions(name)
 
 
 @app.post("/logout", dependencies=[Depends(member)])
@@ -333,7 +371,8 @@ def manage():
     temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
     return dict(**catalog(True), logo_slots=[slot for slot in ("fixed", "custom")
                                               if logo_path(slot).is_file()], rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
-                users=[name for name, info in accounts().items() if info["role"] == "upload"], hostname=socket.gethostname(),
+                users=[{"username": name, "role": info["role"]} for name, info in accounts().items()],
+                hostname=socket.gethostname(),
                 update=status.read_text().strip() if status.exists() else "")
 
 
@@ -467,7 +506,7 @@ def system(action: str, data: Login, request: Request):
             data.username = admin(request)["username"]
             users[data.username] = account(data, "admin")
             save(AUTH, users)
-            sessions.clear()
+            revoke_sessions(data.username)
             return {"ok": True}
         try:
             subprocess.run(["sudo", "-n", "/usr/local/sbin/frame-control", action],

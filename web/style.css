@@ -61,3 +61,8 @@ article button{min-width:44px}
 #tvPreview{overflow:hidden}#brandStatus{font-size:.92rem;text-align:center}#branding label{margin-top:10px}
 #logoFile{font-size:.92rem;padding:8px}#removeLogo{color:var(--danger)}#branding .row{margin-top:20px}
 @media(max-width:720px){.logo-layout{grid-template-columns:1fr}#categories{display:flex}#categories button{flex:1 1 27%}}
+
+.member{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,180px) auto;align-items:center;gap:14px;padding:8px 0;border-top:1px solid var(--edge)}
+.member strong{overflow-wrap:anywhere}
+.member select:disabled{opacity:.8}
+@media(max-width:550px){.member{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.member strong{grid-column:1/-1}}
