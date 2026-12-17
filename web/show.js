@@ -115,7 +115,7 @@ async function tick() {
     const next=await prepare(src,videos[name]==='ready',s)
     if (!next) {
       bad.set(src,now+15000)
-      if (changed) signature=images[name]
+      if (changed) { current=null; signature=null }
       continue
     }
     swap(next,s)

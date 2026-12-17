@@ -16,7 +16,7 @@ if id framebilder >/dev/null 2>&1 && [[ ! -f $base/installed ]]; then
     exit 1
 fi
 apt-get update
-apt-get install -y python3-fastapi python3-uvicorn python3-pil chromium ffmpeg curl git sudo avahi-daemon
+apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil chromium ffmpeg curl git sudo avahi-daemon
 install -d -m 755 "$base" /etc/systemd/user
 if ! id framebilder >/dev/null 2>&1; then
     useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin framebilder
@@ -25,8 +25,9 @@ touch "$base/installed"
 install -d -o framebilder -g framebilder -m 700 "$data" "$data/bilder" "$data/cache"
 release=$(mktemp -d "$base/release.XXXXXXXX")
 chmod 755 "$release"
-cp -R app.py VERSION web deploy *.sh "$release/"
+cp -R app.py VERSION web deploy test_frame.py *.sh "$release/"
 chmod -R a+rX "$release"
+(cd "$release"; runuser -u framebilder -- python3 -B -m unittest -v test_frame)
 install -m 755 deploy/frame-control /usr/local/sbin/frame-control
 install -m 644 deploy/picture-frame*.service /etc/systemd/system/
 install -m 644 deploy/frame-kiosk.service /etc/systemd/user/

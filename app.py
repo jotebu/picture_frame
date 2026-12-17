@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import socket
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -136,6 +137,8 @@ def convert_loop():
                 final = CACHE / (key + ".mp4")
                 failed = CACHE / (key + ".error")
                 if key not in previous or final.exists() or failed.exists():
+                    continue
+                if shutil.disk_usage(DATA).free < 768 * 1024**2:
                     continue
                 work = CACHE / (key + ".tmp")
                 try:
@@ -296,7 +299,7 @@ def remove_user(name: str):
                 sessions.pop(key, None)
 
 
-@app.post("/logout", dependencies=[Depends(admin)])
+@app.post("/logout", dependencies=[Depends(member)])
 def logout(request: Request):
     with lock:
         sessions.pop(request.headers["x-frame"], None)
@@ -361,6 +364,8 @@ async def upload(name: str, request: Request, user=Depends(member)):
             async for chunk in request.stream():
                 if f.tell() + len(chunk) > (VIDEO_MAX if video else MAX):
                     raise HTTPException(413, "Maximal 40 MiB pro Bild und 512 MiB pro Video")
+                if shutil.disk_usage(DATA).free < len(chunk) + 512 * 1024**2:
+                    raise HTTPException(507, "Zu wenig freier Speicher")
                 f.write(chunk)
             f.flush()
             os.fsync(f.fileno())
@@ -369,6 +374,7 @@ async def upload(name: str, request: Request, user=Depends(member)):
             if video:
                 if not tmp.stat().st_size:
                     raise HTTPException(400, "Leere Datei")
+                await run_in_threadpool(validate_video, tmp)
             else:
                 await run_in_threadpool(validate, tmp, path)
             tmp.chmod(0o660)
@@ -384,6 +390,19 @@ async def upload(name: str, request: Request, user=Depends(member)):
         finally:
             tmp.unlink(missing_ok=True)
     return {"saved": name}
+
+
+def validate_video(tmp):
+    try:
+        result = subprocess.run(["ffprobe", "-v", "error", "-protocol_whitelist", "file",
+                                 "-f", "mov", "-select_streams", "V:0", "-show_entries",
+                                 "stream=width,height", "-of", "json", str(tmp)],
+                                check=True, capture_output=True, timeout=20)
+        info = json.loads(result.stdout)["streams"][0]
+        if not 0 < info["width"] * info["height"] <= 33554432:
+            raise ValueError()
+    except (subprocess.SubprocessError, ValueError, IndexError, KeyError):
+        raise HTTPException(400, "Kein lesbares Handyvideo oder Auflösung zu hoch")
 
 
 def validate(tmp, path):

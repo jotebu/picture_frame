@@ -52,6 +52,8 @@ class FrameTests(unittest.TestCase):
         for method,path in [("GET","/manage"),("GET",url),("DELETE",url),("POST","/users"),
                             ("PUT","/settings"),("POST","/system/reboot")]:
             self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
+        second = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]
+        self.client.post("/logout", headers={"x-frame":second}).raise_for_status()
         self.client.delete("/users/guest",headers=self.auth).raise_for_status()
         self.assertEqual(self.client.get("/me",headers=guest).status_code,401)
 

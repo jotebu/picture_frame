@@ -12,6 +12,9 @@ function exit() {
   role=''
   stamp=null
   $('panel').hidden=true
+  $('gallery').replaceChildren()
+  $('users').replaceChildren()
+  model=null
   $('password').value=''
   $('newuser').reset()
   sessionStorage.removeItem('token')
