@@ -1,10 +1,6 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><title>Bildanzeige</title>
-<style>
+<link rel="stylesheet" href="/assets/logo.css"><style>
 *{cursor:none!important}body{margin:0;background:#000;overflow:hidden}
 #screen{position:absolute;top:50%;left:50%;overflow:hidden;background:inherit}main{position:absolute;inset:0;isolation:isolate}
-img,video{position:absolute;inset:0;width:100%;height:100%;image-orientation:from-image}
-main{background:inherit}main.pause>*{visibility:hidden}#logo{pointer-events:none;position:absolute;z-index:2;inset:3%;width:94%;height:94%;background-repeat:no-repeat;background-size:contain}
-#logo img{inset:auto;position:absolute;width:18%;height:14%;object-fit:contain}
-#logo[data-corner^="t"] img{top:0}#logo[data-corner^="b"] img{bottom:0}
-#logo[data-corner$="l"] img{left:0}#logo[data-corner$="r"] img{right:0}
-</style><div id="screen"><main></main><div id="logo"></div></div><script src="/assets/show.js"></script></html>
+main img,main video{position:absolute;inset:0;width:100%;height:100%;image-orientation:from-image}
+main{background:inherit}main.pause>*{visibility:hidden}</style><div id="screen" class="logo-screen"><main></main><div id="logo" class="logo-plate"></div></div><script src="/assets/show.js"></script></html>

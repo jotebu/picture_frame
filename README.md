@@ -1,4 +1,4 @@
-# picture_frame · 0.3.1
+# picture_frame · 0.3.2
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -37,7 +37,15 @@ Nach dem Login öffnet sich die Mediathek direkt. Über das Zahnrad oben rechts 
 
 ### Logo auf dem Fernseher
 
-Unter **Einstellungen → Logo** ein PNG, WebP oder JPEG bis 8 MiB und 12 Megapixel auswählen. Die Vorschau zeigt die gewählte Ecke im Quer- oder Hochformat. **Logo speichern** übernimmt das Bild samt Position. Um es zu verschieben, nur die Ecke ändern und erneut speichern. **Entfernen** löscht die Einblendung. Das Logo liegt getrennt von der Mediathek und bleibt bei Videos, Pausen, Übergängen und leerer Mediathek sichtbar. Es hält 3 % Abstand zum Rand und passt proportional in rund 17 % der Breite und 13 % der Höhe. Transparenz bleibt erhalten.
+Unter **Einstellungen → Logo** gibt es zwei unabhängige Speicherplätze. Unter **Festes Logo** einmal das Standardlogo hochladen. Unter **Eigenes Logo** lässt sich eine Alternative hinterlegen. Beide Dateien liegen lokal auf dem Pi und bleiben bei Updates erhalten. Akzeptiert werden PNG, WebP und JPEG bis 8 MiB und 12 Megapixel.
+
+| Darstellung | Ergebnis |
+| --- | --- |
+| D · Weicher weißer Rand | Weiße Fläche mit Innenabstand, abgerundeten Ecken, weicher Außenkante, dezentem Schatten und 3 % Abstand zum Bildschirmrand |
+| C · Weiße Eckblende | Weißer Hintergrund bündig an beiden Bildrändern, groß gerundete Ecke zur Bildmitte |
+| Original ohne Rahmen | Eigene Transparenz bleibt sichtbar, ohne zusätzliche weiße Fläche |
+
+Die Vorschau zeigt die gewählte Position im Quer- oder Hochformat. **Logo speichern** aktiviert den gewählten Platz, den Stil und die Ecke. Eine neue Datei ist nur beim ersten Hochladen oder Ersetzen nötig. **Entfernen** löscht den gewählten Speicherplatz. Die Einblendung steht über Bildern, Videos und Übergängen und bleibt in Pausen und bei leerer Mediathek sichtbar. Vorhandene Logos aus 0.3.1 bleiben unter „Eigenes Logo“ im bisherigen Stil erhalten.
 
 ## WLAN am Standort ohne LAN
 

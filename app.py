@@ -213,7 +213,7 @@ def show():
 
 @app.get("/assets/{name}")
 def assets(name: str):
-    if name not in ("admin.js", "show.js", "style.css"):
+    if name not in ("admin.js", "show.js", "style.css", "logo.css"):
         raise HTTPException(404)
     return FileResponse(ROOT / "web" / name)
 
@@ -331,7 +331,8 @@ def fan_rpm():
 def manage():
     status = Path("/run/picture-frame-update/status")
     temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
-    return dict(**catalog(True), rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
+    return dict(**catalog(True), logo_slots=[slot for slot in ("fixed", "custom")
+                                              if logo_path(slot).is_file()], rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
                 users=[name for name, info in accounts().items() if info["role"] == "upload"], hostname=socket.gethostname(),
                 update=status.read_text().strip() if status.exists() else "")
 
@@ -510,22 +511,43 @@ def wifi_action(action: Literal["scan", "connect", "forget", "use", "hotspot", "
 Corner = Literal["tl", "tr", "bl", "br"]
 
 
+LogoSlot = Literal["fixed", "custom"]
+LogoStyle = Literal["soft", "corner", "plain"]
+
+
+def logo_path(slot):
+    return DATA / ("fixed-logo.png" if slot == "fixed" else "logo.png")
+
+
+def logo_config():
+    cfg = DATA / "logo.json"
+    if cfg.exists():
+        saved = json.loads(cfg.read_text())
+        if isinstance(saved, dict):
+            return saved
+        # Version 0.3.1 stored only the corner. Preserve the existing appearance.
+        return {"slot": "custom", "corner": saved, "style": "plain"}
+    return {"slot": "custom", "corner": "tr", "style": "soft"}
+
+
 def logo_info():
     with lock:
+        options = logo_config()
+        slot = options["slot"]
         try:
-            revision = stamp((DATA / "logo.png").stat())
+            revision = stamp(logo_path(slot).stat())
         except FileNotFoundError:
             return None
-        cfg = DATA / "logo.json"
-        return {"revision": revision, "corner": json.loads(cfg.read_text()) if cfg.exists() else "tr"}
+        return dict(options, revision=slot + "-" + revision)
 
 
 @app.get("/logo", dependencies=[Depends(display)])
-def read_logo():
-    path = DATA / "logo.png"
-    if not path.is_file():
-        raise HTTPException(404, "Kein Logo hochgeladen")
-    return FileResponse(path, media_type="image/png")
+def read_logo(slot: LogoSlot | None = None):
+    with lock:
+        path = logo_path(slot or logo_config()["slot"])
+        if not path.is_file():
+            raise HTTPException(404, "Kein Logo hochgeladen")
+        return FileResponse(path, media_type="image/png")
 
 
 def prepare_logo(payload):
@@ -541,14 +563,19 @@ def prepare_logo(payload):
 
 
 @app.put("/logo", dependencies=[Depends(admin)])
-async def store_logo(request: Request, corner: Corner):
+async def store_logo(request: Request, corner: Corner, slot: LogoSlot | None = None,
+                     style: LogoStyle | None = None):
     from starlette.concurrency import run_in_threadpool
     payload = bytearray()
     async for chunk in request.stream():
         if len(payload) + len(chunk) > 8 * 1024**2:
             raise HTTPException(413, "Logo darf maximal 8 MiB groß sein")
         payload.extend(chunk)
-    path = DATA / "logo.png"
+    with lock:
+        previous = logo_config()
+        options = {"slot": slot or previous["slot"], "style": style or previous["style"],
+                   "corner": corner}
+        path = logo_path(options["slot"])
     if payload:
         image = await run_in_threadpool(prepare_logo, payload)
         with tempfile.NamedTemporaryFile(dir=DATA, delete=False) as out:
@@ -560,19 +587,20 @@ async def store_logo(request: Request, corner: Corner):
                 out.close()
                 with lock:
                     os.replace(tmp, path)
-                    save(DATA / "logo.json", corner)
+                    save(DATA / "logo.json", options)
             finally:
                 tmp.unlink(missing_ok=True)
     else:
         with lock:
             if not path.exists():
                 raise HTTPException(400, "Zuerst ein Logo auswählen")
-            save(DATA / "logo.json", corner)
+            save(DATA / "logo.json", options)
     return logo_info()
 
 
 @app.delete("/logo", dependencies=[Depends(admin)])
-def delete_logo():
+def delete_logo(slot: LogoSlot | None = None):
     with lock:
-        (DATA / "logo.png").unlink(missing_ok=True)
-        (DATA / "logo.json").unlink(missing_ok=True)
+        selected = slot or logo_config()["slot"]
+        logo_path(selected).unlink(missing_ok=True)
+        # Keep the selection so a previously inactive logo cannot appear unexpectedly.

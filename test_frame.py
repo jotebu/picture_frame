@@ -73,6 +73,25 @@ class FrameTests(unittest.TestCase):
         self.client.delete("/logo",headers=self.auth).raise_for_status()
         self.assertIsNone(app.catalog()["logo"])
 
+    def test_logo_slots(self):
+        for slot, alpha in (("fixed",255), ("custom",80)):
+            buf = io.BytesIO()
+            Image.new("RGBA",(40,20),(1,2,3,alpha)).save(buf,"PNG")
+            self.client.put("/logo?slot="+slot+"&corner=tl&style=soft",headers=self.auth,
+                            content=buf.getvalue()).raise_for_status()
+        for style in ["corner", "soft", "plain"]:
+            for slot, alpha in (("custom",80), ("fixed",255)):
+                response = self.client.put("/logo?corner=br&style="+style+"&slot="+slot,headers=self.auth)
+                self.assertEqual(response.json()["style"],style)
+                self.assertEqual(app.logo_info()["slot"],slot)
+                image = Image.open(io.BytesIO(self.client.get("/logo",headers=self.auth).content))
+                self.assertEqual(image.getpixel((0,0))[3],alpha)
+        self.assertEqual(self.client.put("/logo?corner=tl&style=bad", headers=self.auth).status_code,422)
+        self.client.delete("/logo?slot=custom",headers=self.auth).raise_for_status()
+        self.assertEqual(app.logo_info()["slot"], "fixed")
+        self.client.delete("/logo?slot=fixed",headers=self.auth).raise_for_status()
+        self.assertIsNone(app.logo_info())
+
     def test_auth(self):
         for url in ("/state", "/manage", "/image/x.jpg", "/show"):
             self.assertEqual(self.client.get(url).status_code, 401)

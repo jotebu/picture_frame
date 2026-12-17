@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bilderrahmen</title><link rel="stylesheet" href="/assets/style.css"></head>
+<title>Bilderrahmen</title><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/logo.css"></head>
 <body><header><div class="brand"><svg width="49" height="38" viewBox="0 0 49 38" fill="none" aria-hidden="true"><rect x="2" y="2" width="45" height="34" rx="6" stroke="currentColor" stroke-width="3"/><path d="M8 29 20 14l9 11 5-6 8 10" fill="currentColor"/><circle cx="34" cy="11" r="4" fill="currentColor"/></svg><span>Bilderrahmen</span></div>
 <h1 id="pageTitle" tabindex="-1">Bilderrahmen</h1>
 <div class="actions"><button aria-label="Zur Mediathek" title="Zur Mediathek" data-page="library" id="homeButton" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg></button><button id="gear" data-page="settings" title="Einstellungen" aria-label="Einstellungen" hidden><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 2 .9L19 4l2 3.5-1.8 1.8.2 2.3L22 13l-1.2 3.8-2.7-.1-1.5 1.7.2 2.5L13 22l-1.2-2-2.3-.3L7.6 21 4.5 18l1-2.4-.8-1.9L2 13V9l2.5-.3 1-2L5 5l3-2 2 1z"/><circle cx="12" cy="12" r="3.6"/></svg></button><button id="theme" title="Darstellung wechseln" aria-label="Darstellung wechseln"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z"/></svg></button>
@@ -32,12 +32,16 @@
 </div><p>Videos laufen bis zum Ende. Die Pause zeigt die Hintergrundfarbe. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
 <form id="branding" class="surface" hidden>
 <h2>Logo auf dem Fernseher</h2>
-<p>Das Logo bleibt auch bei Videos, Bildwechseln und Pausen sichtbar. Für einen transparenten Hintergrund eignet sich eine PNG-Datei.</p>
+<p>Die Einblendung bleibt bei Bildern, Videos und Pausen sichtbar. Änderungen werden erst mit „Logo speichern“ auf dem Fernseher angezeigt.</p>
 <div class="logo-layout">
-<div id="tvPreview" data-corner="tr"><span id="noLogo">Kein Logo</span><img id="logoImage" alt="Logo-Vorschau" hidden></div>
+<div><div id="tvPreview" class="logo-screen">
+<span id="noLogo">Kein Logo</span><div class="logo-plate" id="samplePlate" hidden><img id="logoImage" alt="Logo-Vorschau" hidden></div></div>
+<p id="brandStatus" role="status"></p></div>
 <div>
-<label>Logo auswählen<input id="logoFile" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
+<label>Logo<select id="logoSlot"><option value="fixed">Festes Logo</option><option value="custom">Eigenes Logo</option></select></label>
+<label>Datei auswählen oder ersetzen<input id="logoFile" type="file" accept=".jpg,.jpeg,.png,.webp"></label>
 <small>PNG, WebP oder JPG · max. 8 MiB und 12 Megapixel</small>
+<label>Darstellung<select id="logoStyle"><option value="soft">D · Weicher weißer Rand</option><option value="corner">C · Weiße Eckblende</option><option value="plain">Original ohne Rahmen</option></select></label>
 <label>Position<select id="corner"><option value="tl">Oben links</option><option value="tr" selected>Oben rechts</option><option value="bl">Unten links</option><option value="br">Unten rechts</option></select></label>
 <div class="row"><button class="primary">Logo speichern</button><button id="removeLogo" type="button" hidden>Entfernen</button></div>
 </div></div></form>

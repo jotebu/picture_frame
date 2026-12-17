@@ -10,6 +10,7 @@ function updateLogo(info){
   }
   logoCorner=info.corner
   logoBox.dataset.corner=logoCorner
+  logoBox.dataset.style=info.style||'plain'
   const align=img=>img.style.objectPosition=(logoCorner.endsWith('l')?'left':'right')+' '+(logoCorner.startsWith('t')?'top':'bottom')
   if(logoBox.lastChild) align(logoBox.lastChild)
   if(info.revision===logoRevision || info.revision===loadingLogo) return
@@ -18,6 +19,7 @@ function updateLogo(info){
   img.alt=''
   img.onload=()=>{
     if(loadingLogo!==info.revision) return
+    if(img.naturalHeight) img.style.setProperty("--logo-width","min(17cqw, "+(13*img.naturalWidth/img.naturalHeight)+"cqh)")
     align(img)
     logoBox.replaceChildren(img)
     logoRevision=info.revision

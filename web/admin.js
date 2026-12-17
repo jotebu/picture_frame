@@ -50,7 +50,7 @@ async function api(url, method='GET', data) {
     const reason=(await r.json().catch(()=>({}))).detail
     throw Error(typeof reason==='string'?reason:'Aktion fehlgeschlagen ('+r.status+')')
   }
-  return url.startsWith('/preview/')||(url==='/logo'&&method==='GET')?r.blob():r.json()
+  return url.startsWith('/preview/')||(url.startsWith('/logo')&&method==='GET')?r.blob():r.json()
 }
 const run=fn=>async e=>{
   e?.preventDefault()
@@ -313,62 +313,87 @@ $('theme').onclick=()=>{
 }
 
 let brandUrl, brandLoad=0
-function clearBrand(){
+function emptyPreview(){
   brandLoad++
   if(brandUrl) URL.revokeObjectURL(brandUrl)
   brandUrl=null
-  $('branding').reset()
   $('logoImage').removeAttribute('src')
-  $('logoImage').hidden=true
+  $('logoImage').hidden=$('samplePlate').hidden=true
   $('noLogo').hidden=false
+}
+function clearBrand(){
+  emptyPreview()
+  $('branding').reset()
+  $('brandStatus').textContent=''
   $('removeLogo').hidden=true
 }
 function previewLogo(blob){
   if(brandUrl) URL.revokeObjectURL(brandUrl)
   brandUrl=URL.createObjectURL(blob)
-  $('logoImage').src=brandUrl
-  $('logoImage').hidden=false
-  $('noLogo').hidden=true
+  const img=$('logoImage')
+  img.onload=()=>{
+    img.style.setProperty('--logo-width','min(17cqw, '+(13*img.naturalWidth/img.naturalHeight)+'cqh)')
+    img.hidden=$('samplePlate').hidden=false
+    $('noLogo').hidden=true
+  }
+  img.onerror=()=>{emptyPreview();notice('Datei lässt sich nicht anzeigen.')}
+  img.src=brandUrl
 }
 function positionLogo(){
-  const pos=$('corner').value
-  $('tvPreview').dataset.corner=pos
-  $('logoImage').style.objectPosition=(pos.endsWith('l')?'left':'right')+' '+(pos.startsWith('t')?'top':'bottom')
+  $('samplePlate').dataset.corner=$('corner').value
+  $('samplePlate').dataset.style=$('logoStyle').value
+}
+function hasLogo(){
+  return (model.logo_slots||[]).includes($('logoSlot').value)
+}
+async function selectSlot(){
+  emptyPreview()
+  $('logoFile').value=''
+  const slot=$('logoSlot').value
+  const saved=hasLogo()
+  $('removeLogo').hidden=!saved
+  $('brandStatus').textContent=!saved?'Für diesen Platz bitte eine Datei auswählen.':
+    model.logo?.slot===slot?'Auf dem Fernseher aktiv':'Gespeichert · zum Aktivieren „Logo speichern“ wählen'
+  if(!saved) return
+  const request=brandLoad
+  const blob=await api('/logo?slot='+slot)
+  if(request===brandLoad && role==='admin') previewLogo(blob)
 }
 async function loadBrand(){
   clearBrand()
-  const request=brandLoad
-  const portrait=model.settings.rotation%180!==0
-  $('tvPreview').classList.toggle('portrait',portrait)
+  $('tvPreview').classList.toggle('portrait',model.settings.rotation%180!==0)
   $('corner').value=model.logo?.corner||'tr'
+  $('logoStyle').value=model.logo?.style||'soft'
+  $('logoSlot').value=model.logo?.slot||model.logo_slots?.[0]||'fixed'
   positionLogo()
-  if(!model.logo) return
-  $('removeLogo').hidden=false
-  const blob=await api('/logo')
-  if(request===brandLoad && role==='admin') previewLogo(blob)
+  await selectSlot()
 }
-$('corner').onchange=positionLogo
+$('corner').onchange=$('logoStyle').onchange=positionLogo
+$('logoSlot').onchange=run(selectSlot)
 $('logoFile').onchange=run(async()=>{
   const file=$('logoFile').files[0]
-  if(!file) return loadBrand()
+  if(!file) return selectSlot()
   if(!file.size||file.size>8*1024*1024||!/[.](png|jpe?g|webp)$/i.test(file.name)){
-    await loadBrand()
+    await selectSlot()
     throw Error('Bitte eine PNG-, JPG- oder WebP-Datei bis 8 MiB auswählen.')
   }
-  brandLoad++
+  emptyPreview()
+  $('brandStatus').textContent='Vorschau · noch nicht gespeichert'
   previewLogo(file)
 })
 $('branding').onsubmit=run(async()=>{
   const file=$('logoFile').files[0]
-  if(!file && !model.logo) throw Error('Bitte zuerst ein Logo auswählen.')
-  await api('/logo?corner='+$('corner').value,'PUT',file)
+  if(!file && !hasLogo()) throw Error('Bitte zuerst ein Logo auswählen.')
+  if(file && hasLogo() && !confirm('Gespeichertes Logo an diesem Platz ersetzen?')) return
+  const query=new URLSearchParams({corner:$('corner').value,style:$('logoStyle').value,slot:$('logoSlot').value})
+  await api('/logo?'+query,'PUT',file)
   await refresh()
   await loadBrand()
   notice('Logo gespeichert')
 })
 $('removeLogo').onclick=run(async()=>{
-  if(!confirm('Logo von der Anzeige entfernen?')) return
-  await api('/logo','DELETE')
+  if(!confirm('Das ausgewählte Logo dauerhaft löschen? Der andere Speicherplatz bleibt erhalten.')) return
+  await api('/logo?slot='+$('logoSlot').value,'DELETE')
   await refresh()
   await loadBrand()
   notice('Logo entfernt')

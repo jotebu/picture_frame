@@ -36,6 +36,14 @@ async function verifyPlayer(source) {
     await tick()
     assert(logoBox.lastChild.style.objectPosition===pos,'position '+corner)
   }
+  for(const style of ['soft','corner','plain']){
+    for(const corner of ['tl','tr','bl','br']){
+      state.logo.style=style
+      state.logo.corner=corner
+      await tick()
+      assert(logoBox.dataset.style===style && logoBox.dataset.corner===corner,'style and corner')
+    }
+  }
   state.logo=null
   await tick()
   assert(!logoBox.lastChild,'remove logo')

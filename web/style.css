@@ -58,8 +58,6 @@ article button{min-width:44px}
 .logo-layout>div{min-width:0}.logo-layout label+small{display:block;margin-bottom:16px}
 #tvPreview{position:relative;display:grid;place-items:center;aspect-ratio:16/9;width:100%;border:5px solid #0b1521;border-radius:12px;background:linear-gradient(145deg,#305471,#142639);color:#e1eff8;box-shadow:0 6px 18px #09172533}
 #tvPreview.portrait{aspect-ratio:9/16;max-width:205px;margin:auto}
-#logoImage{position:absolute;width:16.92%;height:13.16%;object-fit:contain}
-#tvPreview[data-corner^="t"] img{top:3%}#tvPreview[data-corner^="b"] img{bottom:3%}
-#tvPreview[data-corner$="l"] img{left:3%}#tvPreview[data-corner$="r"] img{right:3%}
+#tvPreview{overflow:hidden}#brandStatus{font-size:.92rem;text-align:center}#branding label{margin-top:10px}
 #logoFile{font-size:.92rem;padding:8px}#removeLogo{color:var(--danger)}#branding .row{margin-top:20px}
 @media(max-width:720px){.logo-layout{grid-template-columns:1fr}#categories{display:flex}#categories button{flex:1 1 27%}}
