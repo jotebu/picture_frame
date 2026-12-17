@@ -455,3 +455,34 @@ def system(action: str, data: Login, request: Request):
         except subprocess.SubprocessError:
             raise HTTPException(503, "Systemaktion fehlgeschlagen")
     return {"ok": True}
+
+
+class WifiRequest(BaseModel):
+    ssid: str = ""
+    password: str = ""
+    uuid: str = ""
+    hidden: bool = False
+
+
+def wifi_call(payload):
+    try:
+        with socket.socket(socket.AF_UNIX) as channel:
+            channel.settimeout(6)
+            channel.connect("/run/frame-wifi/control")
+            channel.sendall(json.dumps(payload).encode() + b"\n")
+            result = json.loads(channel.makefile("rb").readline(262144))
+    except (OSError, ValueError):
+        raise HTTPException(503, "WLAN-Dienst beschäftigt oder nicht installiert. Nach Erstupgrade install.sh ausführen.")
+    if "error" in result:
+        raise HTTPException(400, result["error"])
+    return result
+
+
+@app.get("/wifi", dependencies=[Depends(admin)])
+def wifi_status():
+    return wifi_call({"action": "status"})
+
+
+@app.post("/wifi/{action}", dependencies=[Depends(admin)])
+def wifi_action(action: Literal["scan", "connect", "forget", "use", "hotspot", "key"], data: WifiRequest):
+    return wifi_call(dict(action=action, **data.dict()))

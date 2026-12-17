@@ -17,3 +17,5 @@ input:not([hidden]),select{display:block;width:100%;margin:6px 0 16px;height:46p
 @media(max-width:550px){main{margin-top:20px}.row{margin-bottom:14px}details button{margin-bottom:8px}}
 
 [hidden]{display:none!important}#login h1{font-size:1.55rem}
+
+#network{overflow-wrap:anywhere}#network form{margin-top:16px;background:#f6f9fc;padding:14px}#network label{min-width:0}#wifiMessage{color:#006d61}

@@ -1,0 +1,24 @@
+[Unit]
+Description=picture_frame Wi-Fi setup and recovery
+Wants=NetworkManager.service
+After=NetworkManager.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/picture-frame/wifi.py
+Group=framebilder
+UMask=0077
+RuntimeDirectory=frame-wifi
+RuntimeDirectoryMode=0750
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/picture-frame
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

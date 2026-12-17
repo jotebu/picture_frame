@@ -21,6 +21,22 @@
 <label>Bildbewegung<select id="motion"><option value="false">Statisch</option><option value="true">Ken Burns · Zoom und Schwenk</option></select></label>
 <label>Videoton<select id="sound"><option value="false">Stumm</option><option value="true">Ton über Systemausgabe</option></select></label>
 </div><p>Videos laufen bis zum Ende. Die Pause zeigt die Hintergrundfarbe. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
+<details id="network"><summary>Netzwerk</summary>
+<p id="wifiStatus" aria-live="polite">WLAN-Status wird geladen …</p>
+<p id="wifiMessage"></p>
+<div class="row"><button id="scan">Netze suchen</button><button id="enableAP">Setup-Hotspot starten</button></div>
+<p>Im Setup-WLAN „Bilderrahmen-Setup“ das Dashboard unter http://192.168.4.1:8080 öffnen. Bei einem WLAN-Wechsel oder einer Suche kann die Verbindung kurz abbrechen.</p>
+<form id="joinWifi">
+<label>Gefundene Netze · letzter Scan<select id="visibleNetworks"><option value="">WLAN auswählen oder Namen eingeben</option></select></label>
+<div class="grid"><label>WLAN-Name (SSID)<input id="ssid" required maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>WLAN-Passwort<input type="password" id="wifiKey" required minlength="8" maxlength="63" autocomplete="new-password"></label>
+<label>Netzwerktyp<select id="hiddenWifi"><option value="no">Sichtbar</option><option value="yes">Versteckt</option></select></label></div>
+<button class="primary">Verbinden und speichern</button>
+</form>
+<h3>Gespeicherte WLANs</h3><div id="profiles"></div>
+<form id="changeKey"><label>Neues Hotspot-Passwort<input id="apKey" type="password" autocomplete="new-password" required minlength="12" maxlength="63" placeholder="12 bis 63 Zeichen"></label>
+<button>Hotspot-Passwort ändern</button></form>
+</details>
 <details><summary>Gerät und Zugang</summary>
 <p>Administrator</p>
 <div class="grid"><label>Gerätename<input id="hostname" maxlength="15"><button data-action="hostname">Namen ändern</button></label>

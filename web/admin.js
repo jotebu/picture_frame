@@ -16,6 +16,10 @@ function exit() {
   $('users').replaceChildren()
   model=null
   $('password').value=''
+  $('network').open=false
+  $('joinWifi').reset()
+  $('changeKey').reset()
+  $('profiles').replaceChildren()
   $('newuser').reset()
   sessionStorage.removeItem('token')
   $('login').hidden=false
@@ -189,3 +193,59 @@ run(async()=>{
   if(token) await refresh(true)
 })()
 setInterval(()=>{if(token && role==='admin') refresh().catch(()=>{})},7000)
+
+let wifiState, querying=false
+async function wifiRefresh() {
+  if(role!=='admin' || !$('network').open || querying) return
+  querying=true
+  try {
+    const s=await api('/wifi')
+    if(role!=='admin') return
+    wifiState=s
+    $('wifiStatus').textContent=[s.hotspot?'Einrichtungsmodus':s.ssid?'WLAN verbunden':'WLAN getrennt',
+      s.ssid, s.signal==null?'':s.signal+' %', s.ip.join(', '), 'Gerät · '+model.hostname+'.local:8080',
+      'Adressen · '+s.addresses.join(', ')].filter(Boolean).join('  ·  ')
+    $('wifiMessage').textContent=s.message
+    $('enableAP').disabled=s.hotspot
+    const list=$('visibleNetworks')
+    if(list.dataset.last!==JSON.stringify(s.networks)) {
+      list.length=1
+      for(const [name,strength] of s.networks) list.add(new Option(name+' · '+strength+' %',name))
+      list.dataset.last=JSON.stringify(s.networks)
+    }
+    $('profiles').replaceChildren()
+    if(!s.saved.length) $('profiles').textContent='Keine Profile gespeichert'
+    for(const entry of s.saved) {
+      const row=document.createElement('p')
+      row.className='row'
+      const active=entry.uuid===s.uuid
+      row.textContent=entry.name+(active?' · verbunden':'')
+      row.append(button('Verbinden','Profil verwenden',()=>wifiSend('use',{uuid:entry.uuid}),active),
+        button('Entfernen','Profil löschen',()=>wifiSend('forget',{uuid:entry.uuid})))
+      $('profiles').append(row)
+    }
+  } catch(e) { $('wifiStatus').textContent=e.message }
+  finally {querying=false}
+}
+async function wifiSend(action,data={}) {
+  const hints={
+    scan:'Während der Suche wird der Hotspot kurz getrennt. Danach erneut mit Bilderrahmen-Setup verbinden.',
+    connect:'Bei Erfolg mit dem Ziel-WLAN verbinden und http://'+model.hostname+'.local:8080 öffnen. Bei Fehler kommt der Hotspot zurück.',
+    forget:'Dieses Profil löschen? Beim Entfernen der aktiven Verbindung startet der Hotspot.',
+    hotspot:'Standort-WLAN trennen und Bilderrahmen-Setup starten?',
+    key:'Hotspot-Passwort ändern? Bei aktivem Hotspot anschließend neu verbinden.'
+  }
+  if((action!=='scan'||wifiState?.hotspot) && !confirm(hints[action]||hints.connect)) return
+  await api('/wifi/'+action,'POST',data)
+  $('wifiKey').value=$('apKey').value=''
+  $('wifiMessage').textContent='Auftrag angenommen. '+(hints[action]||hints.connect)
+  notice('WLAN-Auftrag angenommen')
+  setTimeout(wifiRefresh,4500)
+}
+$('network').ontoggle=wifiRefresh
+$('visibleNetworks').onchange=e=>{$('ssid').value=e.target.value}
+$('scan').onclick=run(()=>wifiSend('scan'))
+$('enableAP').onclick=run(()=>wifiSend('hotspot'))
+$('joinWifi').onsubmit=run(()=>wifiSend('connect',{ssid:$('ssid').value,password:$('wifiKey').value,hidden:$('hiddenWifi').value==='yes'}))
+$('changeKey').onsubmit=run(()=>wifiSend('key',{password:$('apKey').value}))
+setInterval(wifiRefresh,12000)

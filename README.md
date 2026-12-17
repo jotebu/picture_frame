@@ -1,4 +1,4 @@
-# picture_frame · 0.2.0
+# picture_frame · 0.3.0
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -28,6 +28,24 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 4. Über **Medien hinzufügen** mehrere Dateien auswählen. Die Uploads laufen nacheinander. Videos werden anschließend automatisch vorbereitet.
 
 **Netzwerkgrenze** Das Dashboard verwendet HTTP ohne Transportverschlüsselung. Nur in einem vertrauenswürdigen, abgeschotteten LAN verwenden. Keine Portweiterleitung ins Internet. Für entfernten Zugriff VPN oder HTTPS mit einem geeigneten Reverse Proxy einsetzen. Das lokale Display vertraut ausschließlich auf die Loopback-Verbindung mit dem lokalen Host-Header. Port 8080 nicht über einen Proxy unter diesem Host-Header weiterreichen.
+
+## WLAN am Standort ohne LAN
+
+**Vor der Abfahrt** die Installation mit Internet abschließen. Beim Setup ein separates, zufälliges Passwort für den Hotspot wählen (12–63 druckbare ASCII-Zeichen). Es bleibt bei erneuter Installation erhalten. Alternativ liest `sudo bash install.sh --hotspot-key-stdin` die erste Zeile der Standardeingabe als Passwort und ersetzt einen vorhandenen Schlüssel. Das Passwort nur lokal bereitstellen. Falls abgefragt, das WLAN-Land passend zum Einsatzort angeben. Den Dashboard-Admin mit dem Einrichtungscode anlegen und die Medien aufspielen. Der Login hat ein eigenes Passwort.
+
+1. Gerät starten. NetworkManager verbindet sich mit bekannten WLANs. Bleibt wlan0 rund 60 Sekunden getrennt, startet der Pi nach einem Scan **Bilderrahmen-Setup** im 2,4-GHz-Band. Ein LAN-Kabel verhindert den Start nicht. Eine bestehende WLAN-Verbindung ohne Internet genügt für den normalen Betrieb.
+2. Handy mit **Bilderrahmen-Setup** verbinden. Die Meldung „Kein Internet“ akzeptieren und im WLAN bleiben. Im Browser [http://192.168.4.1:8080](http://192.168.4.1:8080) öffnen. Bei Problemen mobile Daten oder VPN vorübergehend ausschalten.
+3. Als Admin unter **Netzwerk** das Standort-WLAN auswählen, Passwort eingeben und **Verbinden und speichern** drücken. Auch manuelle Eingabe und versteckte SSIDs sind möglich. Unterstützt werden persönliche WPA2-PSK-Netze mit DHCPv4 und Passphrasen aus 8–63 druckbaren ASCII-Zeichen. Offene Netze, reine WPA3-SAE-Netze und Firmen-WLAN mit Benutzerzertifikat sind nicht vorgesehen.
+4. Der Hotspot verschwindet beim Wechsel. Nach erfolgreicher Verbindung das Smartphone ins Zielnetz wechseln, über den Hostnamen oder die neue IP anmelden. Bei einem Fehler bis zu ca. einer Minute warten, erneut mit dem Hotspot verbinden und Eingabe korrigieren. Das alte Profil bleibt erhalten. Bei wiederholter Einrichtung derselben SSID können mehrere Profile bestehen. Das aktive Profil ist gekennzeichnet.
+5. Die Netzliste stammt vom letzten Scan. **Netze suchen** unterbricht einen aktiven Hotspot kurz. Danach wieder verbinden. Ohne verbundene Geräte prüft der Pi im Hotspot-Modus alle fünf Minuten bei vorhandenen Profilen auf wieder erreichbare Netze. Für den Rückwechsel ist auch **Verbinden** beim gespeicherten Profil möglich.
+
+**Netzwerk** zeigt Geräteadressen, WLAN-Signal und Profile. Nur der Admin kann Profile anlegen, auswählen, löschen, den Hotspot starten oder dessen Passwort ändern. Löschen eines aktiven Profils startet den Hotspot. Beim Wechsel des Hotspot-Passworts das Handy mit dem neuen Passwort verbinden. Bei vergessenem Schlüssel am Pi mit `sudo cat /etc/picture-frame/hotspot.key` nachsehen. Keine Schlüssel in Screenshots oder Fehlerberichte aufnehmen.
+
+**Technik und Grenzen** Der unabhängige Dienst `frame-wifi` steuert NetworkManager auf wlan0. Er sperrt im Setup-Modus Weiterleitung über wlan0 per nftables und verwendet die eigene Tabelle inet frame_setup. Das Setup-Netz 192.168.4.0/24 darf sich nicht mit einem gleichzeitig angeschlossenen LAN überschneiden. Der Pi stellt kein Internet-Gateway bereit. Das Dashboard nutzt HTTP, auch für die Übermittlung der WLAN-Daten. Nur im eigenen geschützten Setup-WLAN oder in vertrauenswürdigen Netzen verwenden. Am Standort muss die Kommunikation zwischen Smartphone und Pi im WLAN erlaubt sein.
+
+**Upgrade von 0.2.0** Einmal im Git-Klon `git pull --ff-only && bash install.sh` ausführen und neu starten. Das reine Dashboard-Update installiert den neuen Systemdienst und seine Debian-Pakete nicht. Für die Erstinstallation genügen die normalen Schritte oben. Auch spätere Änderungen am privilegierten WLAN-Dienst erfordern eine erneute Installation. Diagnose über `systemctl status frame-wifi` und `journalctl -u frame-wifi -n 50 --no-pager`.
+
+**Standorttest** Mit laufender Diashow den Setup-Hotspot manuell starten, vom Handy aus ein absichtlich falsches Passwort testen und nach der Rückkehr korrekt verbinden. Danach ohne LAN und außerhalb des bekannten WLANs neu starten. Hotspot, Upload, Wiedergabe und erneute Verbindung prüfen.
 
 ## Rechte und Bedienung
 
@@ -78,6 +96,6 @@ Vor dem Dauerbetrieb auf der Zielhardware testen:
 
 `app.py` enthält FastAPI, Konten, lokale Dateien und den FFmpeg-Worker. Ein Uvicorn-Worker ist erforderlich. `web/` enthält Dashboard und Kiosk. `deploy/` enthält die Dienste und den Helfer für drei Systemaktionen. Die Installations- und Update-Skripte liegen im Hauptverzeichnis.
 
-Tests mit Python 3.13, FastAPI, HTTPX, Pillow und FFmpeg über `python3 -m unittest -v test_frame`. Mit Node.js zusätzlich `node test_player.js`. Die Simulation prüft Wiedergabeentscheidungen, keine realen HDMI- oder Decoderfunktionen.
+Tests mit Python 3.13, FastAPI, HTTPX, Pillow und FFmpeg über `python3 -m unittest -v test_frame test_wifi` (zusätzlich python3-dbus). Mit Node.js zusätzlich `node test_player.js`. Die Simulation prüft Wiedergabeentscheidungen, keine realen HDMI- oder Decoderfunktionen.
 
 Technische Referenzen: [Raspberry Pi Kiosk](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/), [M.2 HAT+](https://www.raspberrypi.com/documentation/accessories/m2-hat-plus.html), [FFmpeg Filter](https://ffmpeg.org/ffmpeg-filters.html).

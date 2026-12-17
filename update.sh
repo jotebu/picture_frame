@@ -33,7 +33,7 @@ if diff -qr "$old/web" web >/dev/null && diff -qr "$old/deploy" deploy >/dev/nul
     find "$new" -depth -delete
     exit 0
 fi
-runuser -u framebilder -- python3 -B -m unittest -v test_frame
+runuser -u framebilder -- python3 -B -m unittest -v test_frame test_wifi
 echo 'Anwendung wird neu gestartet …' > "$status"
 switch_release "$new"
 systemctl restart picture-frame

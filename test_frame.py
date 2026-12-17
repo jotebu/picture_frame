@@ -49,7 +49,7 @@ class FrameTests(unittest.TestCase):
         url = "/image/example.png"
         self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
         self.assertEqual(self.client.put(url,headers=guest,content=buf.getvalue()).status_code,409)
-        for method,path in [("GET","/manage"),("GET",url),("DELETE",url),("POST","/users"),
+        for method,path in [("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("GET",url),("DELETE",url),("POST","/users"),
                             ("PUT","/settings"),("POST","/system/reboot")]:
             self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
         second = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]

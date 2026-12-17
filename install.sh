@@ -1,7 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
-if [[ $EUID -ne 0 ]]; then exec sudo bash ./install.sh; fi
+if [[ $EUID -ne 0 ]]; then exec sudo bash ./install.sh "$@"; fi
+preset=no
+if [[ ${1:-} == --hotspot-key-stdin ]]; then
+    IFS= read -r key || { echo 'Hotspot-Schlüssel fehlt.'; exit 1; }
+    if ! printf '%s\n' "$key" | LC_ALL=C grep -Exq '[ -~]{12,63}'; then
+        echo 'Hotspot-Schlüssel muss 12–63 druckbare ASCII-Zeichen enthalten.'
+        exit 1
+    fi
+    preset=yes
+    if [[ -t 1 ]]; then exec </dev/tty; fi
+fi
 desktop=$(id -nu 1000)
 home=$(getent passwd "$desktop" | cut -d: -f6)
 base=/opt/picture-frame
@@ -16,7 +26,36 @@ if id framebilder >/dev/null 2>&1 && [[ ! -f $base/installed ]]; then
     exit 1
 fi
 apt-get update
-apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil chromium ffmpeg curl git sudo avahi-daemon
+apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil chromium ffmpeg curl git sudo avahi-daemon network-manager python3-dbus dnsmasq-base iw nftables
+systemctl enable --now NetworkManager
+if ! iw reg get | grep -Eq 'country [A-Z]{2}:'; then
+    read -rp 'WLAN-Ländercode für den Betriebsort [DE]: ' country
+    country=$(printf '%s' "$country" | tr '[:lower:]' '[:upper:]')
+    country=${country:-DE}
+    [[ $country =~ ^[A-Z]{2}$ ]] || exit 1
+    raspi-config nonint do_wifi_country "$country"
+fi
+nmcli radio wifi on
+nmcli device show wlan0 >/dev/null
+install -d -m 700 /etc/picture-frame
+if [[ $preset == yes ]]; then
+    (umask 077; printf '%s\n' "$key" > /etc/picture-frame/hotspot.key)
+    chmod 600 /etc/picture-frame/hotspot.key
+    unset key
+elif [[ ! -s /etc/picture-frame/hotspot.key ]]; then
+    while true; do
+        IFS= read -rsp 'Eigenes Passwort für Bilderrahmen-Setup (12–63 ASCII-Zeichen): ' key
+        echo
+        IFS= read -rsp 'Passwort wiederholen: ' repeat
+        echo
+        if [[ "$key" == "$repeat" ]] && printf '%s\n' "$key" | LC_ALL=C grep -Eq '^[ -~]{12,63}$'; then
+            (umask 077; printf '%s\n' "$key" > /etc/picture-frame/hotspot.key)
+            unset key repeat
+            break
+        fi
+        echo 'Passwörter müssen übereinstimmen und 12–63 druckbare ASCII-Zeichen enthalten.'
+    done
+fi
 install -d -m 755 "$base" /etc/systemd/user
 if ! id framebilder >/dev/null 2>&1; then
     useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin framebilder
@@ -25,9 +64,13 @@ touch "$base/installed"
 install -d -o framebilder -g framebilder -m 700 "$data" "$data/bilder" "$data/cache"
 release=$(mktemp -d "$base/release.XXXXXXXX")
 chmod 755 "$release"
-cp -R app.py VERSION web deploy test_frame.py *.sh "$release/"
+cp -R app.py VERSION web deploy test_frame.py test_wifi.py *.sh "$release/"
 chmod -R a+rX "$release"
-(cd "$release"; runuser -u framebilder -- python3 -B -m unittest -v test_frame)
+(cd "$release"; runuser -u framebilder -- python3 -B -m unittest -v test_frame test_wifi)
+python3 -IB "$release/deploy/wifi.py" --check
+install -d -m 755 /usr/local/lib/picture-frame
+install -m 644 deploy/wifi.py /usr/local/lib/picture-frame/wifi.py
+install -m 644 deploy/frame-wifi.service /etc/systemd/system/
 install -m 755 deploy/frame-control /usr/local/sbin/frame-control
 install -m 644 deploy/picture-frame*.service /etc/systemd/system/
 install -m 644 deploy/frame-kiosk.service /etc/systemd/user/
@@ -39,8 +82,8 @@ if [[ ! -f $data/users.json && ! -f $data/setup-code ]]; then
 fi
 ln -sfn "$release" "$base/current"
 systemctl daemon-reload
-systemctl enable picture-frame avahi-daemon
-systemctl restart picture-frame avahi-daemon
+systemctl enable picture-frame avahi-daemon frame-wifi
+systemctl restart picture-frame avahi-daemon frame-wifi
 raspi-config nonint do_boot_behaviour B4
 raspi-config nonint do_blanking 1
 runuser -u "$desktop" -- mkdir -p "$home/.config/labwc"
@@ -54,6 +97,8 @@ EOF
 fi
 curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/health
 echo
+echo 'Ohne Standort-WLAN nach rund 60 Sekunden mit Bilderrahmen-Setup verbinden.'
+echo 'Setup-Dashboard http://192.168.4.1:8080'
 echo "Dashboard http://$(hostname).local:8080"
 if [[ -f $data/setup-code ]]; then echo "Einrichtungscode: $(cat "$data/setup-code")"; fi
 echo 'Installation abgeschlossen. Bitte mit sudo reboot neu starten.'
