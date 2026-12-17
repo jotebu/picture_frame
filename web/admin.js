@@ -142,7 +142,6 @@ async function refresh(full=false) {
   role=identity.role
   $('device').textContent=identity.hostname+' / v'+identity.version+' / by Andy Zwoyczyk'
   bar('library',identity.storage)
-  $('libraryPercent').textContent=Math.floor(100*identity.storage.used/identity.storage.total)+' %'
   $('identity').textContent=identity.username
   $('account').hidden=false
   $('panel').hidden=role!=='admin'
@@ -500,7 +499,12 @@ function renderRelease(info){
 }
 function bar(id,item){
   const gb=n=>(n/1073741824).toLocaleString('de-DE',{maximumFractionDigits:2})+' GiB'
-  $(id+'Bar').value=100*item.used/item.total
+  const percent=item.total ? 100*item.used/item.total : 0
+  $(id+'Bar').value=percent
+  if(id!=='ram'){
+    $(id+'Percent').textContent=Math.floor(percent)+' %'
+    return
+  }
   $(id+'Text').textContent=gb(item.used)+' belegt · '+gb(item.free)+' verfügbar · '+gb(item.total)+' gesamt'
 }
 function renderFan(fan){

@@ -32,7 +32,7 @@
 <div class="row"><div><h2 id="mediaTitle">Fotos und Videos</h2><p id="uploadHint" hidden>Lade neue Dateien hoch. Bereits vorhandene Dateien bleiben erhalten.</p></div>
 <button class="primary" id="choose"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg> Medien hinzufügen</button><input id="files" type="file" accept=".jpeg,.jpg,.png,.webp,.mov,.mp4,.3gp,.m4v" multiple hidden></div>
 <div class="librarySpace"><div class="row"><strong>Speicher</strong><span id="libraryPercent"></span></div>
-<progress id="libraryBar" max="100" aria-label="Speicherbelegung"></progress><small id="libraryText"></small></div>
+<progress id="libraryBar" max="100" aria-label="Speicherbelegung"></progress></div>
 <div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
 <section id="gallery"></section></div></section>
 <form id="settings" class="surface" hidden><h2>Wiedergabe</h2><div class="grid">
@@ -86,7 +86,7 @@
 <section id="system" class="surface" hidden>
 <h2>Gerät</h2><p id="hardware"></p>
 <div class="metrics">
-<div><h3>Speicher</h3><progress id="diskBar" max="100" aria-label="Speicherbelegung"></progress><p id="diskText"></p></div>
+<div><h3>Speicher</h3><progress id="diskBar" max="100" aria-label="Speicherbelegung"></progress><p id="diskPercent"></p></div>
 <div><h3>Arbeitsspeicher</h3><progress id="ramBar" max="100" aria-label="Arbeitsspeicherbelegung"></progress><p id="ramText"></p></div>
 <div><h3>CPU-Auslastung</h3><progress id="cpuBar" max="100" aria-label="CPU-Auslastung"></progress><p id="cpuText">Wird gemessen …</p></div>
 <div><h3>Betriebszeit</h3><p id="uptime">–</p></div>

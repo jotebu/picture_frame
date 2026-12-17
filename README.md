@@ -1,6 +1,10 @@
-# picture_frame · 1.1.1
+# picture_frame · 1.1.2
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## Kiosk ab 1.1.2
+
+Nach dem Dashboard-Update einmal als Desktop-Benutzer `systemctl --user restart frame-kiosk.service` ausführen oder den Pi neu starten. Chromium nutzt ein eigenes temporäres Profil unter `$XDG_RUNTIME_DIR/frame-display`. Die Vorgaben werden bei jedem Kioskstart neu geschrieben. Übersetzungsvorschläge, Passwortspeicherung und Webbenachrichtigungen sind für die Anzeige deaktiviert. Der Kiosk verwendet `--password-store=basic` ohne Desktop-Schlüsselbund. Dieses Profil ist nur für die lokale Live-Ansicht vorgesehen. Darin keine Zugangsdaten eingeben. Andere Browserprofile und der Systemschlüsselbund bleiben unverändert.
 
 ## HDMI und Fotohintergrund ab 1.1.0
 
