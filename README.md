@@ -1,4 +1,4 @@
-# picture_frame · 1.0.1
+# picture_frame · 1.0.2
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -76,7 +76,7 @@ Die Vorschau zeigt die gewählte Position im Quer- oder Hochformat. **Logo speic
 | Benutzer anlegen und entfernen | Ja | Nein |
 | Neustart, Gerätename, Admin-Passwort, Update | Ja | Nein |
 
-Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wählen oder in der Kontoliste ändern. User ist vorausgewählt und entspricht dem bisherigen Upload-Konto. Die bisherigen Kennwörter bleiben beim Rollenwechsel erhalten. Admins können weitere Admins anlegen. Das letzte Admin-Konto kann weder gelöscht noch zum User herabgestuft werden. Das eigene Konto kann nur ein anderer Admin löschen. Änderungen der Rolle und Löschungen beenden laufende Sitzungen des betroffenen Kontos. Medien bleiben erhalten. Neue Dateien erscheinen ohne Freigabeschritt auf dem TV. Nur vertrauenswürdige Personen einladen. Sitzungen enden spätestens nach zwölf Stunden oder bei Neustart des Servers.
+Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wählen oder in der Kontoliste ändern. User ist vorausgewählt und entspricht dem bisherigen Upload-Konto. Die bisherigen Kennwörter bleiben beim Rollenwechsel erhalten. Admins können weitere Admins anlegen. Das bei der Einrichtung angelegte Hauptkonto ist immer Admin. Es wird in der Benutzerverwaltung weder aufgelistet noch zur Änderung oder Löschung freigegeben. Bei alten Installationen ohne Markierung übernimmt das erste noch vorhandene Admin-Konto in der gespeicherten Reihenfolge diese Funktion. Ein zusätzliches Konto kann sich nicht selbst löschen. Nur Admins dürfen Rollen zuweisen. Änderungen der Rolle und Löschungen beenden laufende Sitzungen des betroffenen Kontos. Medien bleiben erhalten. Neue Dateien erscheinen ohne Freigabeschritt auf dem TV. Nur vertrauenswürdige Personen einladen. Sitzungen enden spätestens nach zwölf Stunden oder bei Neustart des Servers.
 
 - **Fotos** – JPG/JPEG, PNG und WebP bis 40 MiB und 32 Megapixel. Chromium wertet die EXIF-Ausrichtung aus. Bei HEIC-Fotos vor dem Hochladen als JPEG exportieren.
 - **Handyvideos** – MOV, MP4, M4V und 3GP bis 512 MiB pro Datei. FFmpeg prüft den Videostream und erstellt eine H.264/AAC-Kopie mit 30 fps bis Full HD im Quer- oder Hochformat. Die Drehinformation des Videos wird beim Umwandeln berücksichtigt. HEVC kann besonders bei 4K auf dem Pi länger dauern. HDR/Dolby Vision wird nicht farbverbindlich konvertiert. Für vorhersehbare Farben SDR aufnehmen. Für Originale und Kopien ausreichend Platz lassen. Unter 768 MiB freiem Speicher wartet die Konvertierung.

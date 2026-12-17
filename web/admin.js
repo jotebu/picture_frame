@@ -1,3 +1,4 @@
+const uiVersion=new URL(document.currentScript.src).searchParams.get('v')
 const $=id=>document.getElementById(id)
 let token=sessionStorage.token, model, role, timer, stamp
 function notice(message) {
@@ -46,6 +47,11 @@ async function api(url, method='GET', data) {
     headers['Content-Type']='application/json'
   }
   const r=await fetch(url,{headers,method,body})
+  const backendVersion=r.headers.get('X-Frame-Version')
+  if(uiVersion && backendVersion && backendVersion!==uiVersion){
+    location.reload()
+    throw Error('Neue Version verfügbar. Dashboard wird neu geladen.')
+  }
   if (r.status===401) exit()
   if (!r.ok) {
     const reason=(await r.json().catch(()=>({}))).detail
@@ -78,8 +84,8 @@ let userStamp=null
 function renderUsers(users,current) {
   const snapshot=JSON.stringify([users,current])
   if(userStamp===snapshot) return
-  const lastAdmin=users.filter(u=>u.role==='admin').length===1
   $('users').replaceChildren()
+  if(!users.length) $('users').textContent='Noch keine weiteren Benutzer angelegt.'
   for(const {username,role:oldRole} of users) {
     const self=username===current
     const path='/users/'+encodeURIComponent(username)
@@ -92,8 +98,6 @@ function renderUsers(users,current) {
     select.add(new Option('User','upload'))
     select.add(new Option('Admin','admin'))
     select.value=oldRole
-    select.disabled=lastAdmin && oldRole==='admin'
-    if(select.disabled) select.title='Mindestens ein Admin muss erhalten bleiben'
     select.onchange=run(async()=>{
       const next=select.value
       const title=next==='admin'?'Admin':'User'

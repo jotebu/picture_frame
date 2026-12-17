@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 
@@ -59,7 +59,22 @@ def save(path, data):
 
 
 def accounts():
-    return json.loads(AUTH.read_text()) if AUTH.exists() else {}
+    with lock:
+        if not AUTH.exists():
+            return {}
+        users = json.loads(AUTH.read_text())
+        primary = next((rec for rec in users.values() if rec.get("primary")), None)
+        if primary is None:
+            # Older versions preserve creation order in users.json. Never promote
+            # an unknown upload-only account if the original admin was removed.
+            primary = next((rec for rec in users.values() if rec["role"] == "admin"), None)
+            if primary is not None:
+                primary["primary"] = True
+                save(AUTH, users)
+        elif primary["role"] != "admin":
+            primary["role"] = "admin"
+            save(AUTH, users)
+        return users
 
 
 def account(data, role):
@@ -195,7 +210,7 @@ def catalog(manage=False):
 @app.middleware("http")
 async def headers(request: Request, call_next):
     response = await call_next(request)
-    response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+    response.headers.update({"X-Frame-Version": VERSION, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                              "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
                              "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"})
     return response
@@ -203,7 +218,8 @@ async def headers(request: Request, call_next):
 
 @app.get("/")
 def index():
-    return FileResponse(ROOT / "web/index.html")
+    html = (ROOT / "web/index.html").read_text(encoding="utf-8")
+    return HTMLResponse(html.replace("__FRAME_VERSION__", VERSION))
 
 
 @app.get("/show", dependencies=[Depends(display)])
@@ -241,7 +257,7 @@ def initialize(data: Login, request: Request):
             raise HTTPException(403, "Einrichtung nicht verfügbar")
         if not hmac.compare_digest(data.code.strip().encode(), SETUP.read_bytes().strip()):
             raise HTTPException(403, "Einrichtungscode falsch")
-        save(AUTH, {data.username: account(data, "admin")})
+        save(AUTH, {data.username: dict(account(data, "admin"), primary=True)})
         SETUP.unlink(missing_ok=True)
         return {"ok": True}
 
@@ -295,6 +311,8 @@ def revoke_sessions(name):
 def check_account_change(users, name):
     if name not in users:
         raise HTTPException(404, "Konto nicht gefunden")
+    if users[name].get("primary"):
+        raise HTTPException(409, "Das Hauptkonto ist geschützt")
     if users[name]["role"] == "admin" and sum(u["role"] == "admin" for u in users.values()) <= 1:
         raise HTTPException(409, "Mindestens ein Admin muss erhalten bleiben")
 
@@ -315,9 +333,9 @@ def change_role(name: str, data: RoleChange, request: Request):
     with lock:
         admin(request)
         users = accounts()
-        if users.get(name, {}).get("role") == data.role:
-            return {"changed": False}
         check_account_change(users, name)
+        if users[name]["role"] == data.role:
+            return {"changed": False}
         users[name]["role"] = data.role
         save(AUTH, users)
         revoke_sessions(name)
@@ -371,7 +389,8 @@ def manage():
     temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
     return dict(**catalog(True), logo_slots=[slot for slot in ("fixed", "custom")
                                               if logo_path(slot).is_file()], rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
-                users=[{"username": name, "role": info["role"]} for name, info in accounts().items()],
+                users=[{"username": name, "role": info["role"]} for name, info in accounts().items()
+                       if not info.get("primary")],
                 hostname=socket.gethostname(),
                 update=status.read_text().strip() if status.exists() else "")
 
@@ -504,7 +523,7 @@ def system(action: str, data: Login, request: Request):
         if action == "password":
             users = accounts()
             data.username = admin(request)["username"]
-            users[data.username] = account(data, "admin")
+            users[data.username].update(account(data, "admin"))
             save(AUTH, users)
             revoke_sessions(data.username)
             return {"ok": True}

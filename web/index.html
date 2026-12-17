@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bilderrahmen</title><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/logo.css"></head>
+<title>Bilderrahmen</title><link rel="stylesheet" href="/assets/style.css?v=__FRAME_VERSION__"><link rel="stylesheet" href="/assets/logo.css?v=__FRAME_VERSION__"></head>
 <body><header><div class="brand"><svg width="49" height="38" viewBox="0 0 49 38" fill="none" aria-hidden="true"><rect x="2" y="2" width="45" height="34" rx="6" stroke="currentColor" stroke-width="3"/><path d="M8 29 20 14l9 11 5-6 8 10" fill="currentColor"/><circle cx="34" cy="11" r="4" fill="currentColor"/></svg><span>Bilderrahmen</span></div>
 <h1 id="pageTitle" tabindex="-1">Bilderrahmen</h1>
 <div class="actions"><button aria-label="Zur Mediathek" title="Zur Mediathek" data-page="library" id="homeButton" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg></button><button id="gear" data-page="settings" title="Einstellungen" aria-label="Einstellungen" hidden><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 2 .9L19 4l2 3.5-1.8 1.8.2 2.3L22 13l-1.2 3.8-2.7-.1-1.5 1.7.2 2.5L13 22l-1.2-2-2.3-.3L7.6 21 4.5 18l1-2.4-.8-1.9L2 13V9l2.5-.3 1-2L5 5l3-2 2 1z"/><circle cx="12" cy="12" r="3.6"/></svg></button><button id="theme" title="Darstellung wechseln" aria-label="Darstellung wechseln"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z"/></svg></button>
@@ -66,10 +66,11 @@
 <label>Neues Passwort<input type="password" id="password" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"><button data-action="password">Passwort ändern</button></label></div>
 <p id="status"></p><button data-action="update">GitHub-Update starten</button> <button data-action="reboot">Neu starten</button>
 </section><section id="members" class="surface" hidden><h2>Benutzer</h2>
+<p>Das Hauptkonto bleibt immer Admin und erscheint hier nicht.</p>
 <p><strong>Admin</strong> verwaltet Medien, Einstellungen und Konten. <strong>User</strong> dürfen ausschließlich neue Medien hochladen. Nach einem Rollenwechsel muss sich das betroffene Konto neu anmelden.</p>
 <div id="users"></div>
 <form id="newuser"><h3>Neues Konto</h3><div class="grid"><label>Benutzername<input id="newname" autocapitalize="none" spellcheck="false" required autocomplete="off"></label>
 <label>Passwort<input type="password" id="newpass" required minlength="12" maxlength="100" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"></label>
 <label>Rolle<select id="newrole"><option value="upload">User</option><option value="admin">Admin</option></select></label></div>
 <button class="primary">Benutzer anlegen</button></form></section><footer id="device"></footer></main><output hidden></output>
-<script src="/assets/admin.js"></script></body></html>
+<script src="/assets/admin.js?v=__FRAME_VERSION__"></script></body></html>

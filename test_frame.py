@@ -53,7 +53,13 @@ class FrameTests(unittest.TestCase):
         self.client.post("/users",headers=self.auth,json=data).raise_for_status()
         second = login(data)
         listing = self.client.get("/manage",headers=second).json()["users"]
-        self.assertIn({"username":"second","role":"admin"},listing)
+        self.assertEqual(listing,[{"username":"second","role":"admin"}])
+        self.assertEqual(self.client.get("/manage",headers=self.auth).json()["users"],listing)
+        for role in ("admin","upload"):
+            self.assertEqual(change("/users/andy",headers=second,json={"role":role}).status_code,409)
+        self.assertEqual(self.client.delete("/users/andy",headers=second).status_code,409)
+        self.assertTrue(app.accounts()["andy"]["primary"])
+        self.assertEqual(app.accounts()["andy"]["role"], "admin")
         self.assertTrue(all(set(u)=={"username","role"} for u in listing))
         self.assertEqual(self.client.delete(url,headers=second).status_code,409)
         self.assertEqual(change(url,headers=self.auth,json={"role":"bad"}).status_code,422)
@@ -69,6 +75,27 @@ class FrameTests(unittest.TestCase):
         self.client.delete(url,headers=self.auth).raise_for_status()
         self.assertEqual(self.client.get("/me",headers=second).status_code,401)
 
+    def test_primary_upgrade(self):
+        from unittest.mock import patch
+        self.assertTrue(app.accounts()["andy"]["primary"])
+        with patch.object(app, "AUTH", app.DATA / "legacy.json"):
+            app.save(app.AUTH, {"owner":{"role":"admin"}, "admin2":{"role":"admin"},
+                                "member":{"role":"upload"}})
+            migrated = app.accounts()
+            self.assertTrue(migrated["owner"]["primary"])
+            self.assertNotIn("primary", migrated["admin2"])
+            self.assertNotIn("primary", migrated["member"])
+            app.save(app.AUTH, dict(reversed(list(migrated.items()))))
+            self.assertTrue(app.accounts()["owner"]["primary"])
+            self.assertNotIn("primary", app.accounts()["admin2"])
+
+    def test_ui_version(self):
+        page = self.client.get("/")
+        self.assertIn("/assets/admin.js?v=" + app.VERSION, page.text)
+        self.assertNotIn("__FRAME_VERSION__", page.text)
+        self.assertEqual(page.headers["X-Frame-Version"], app.VERSION)
+        self.assertIn('id="newrole"',page.text)
+
     def test_roles(self):
         self.assertEqual(self.client.post("/setup", headers={"x-frame":"login"}, json=self.credentials).status_code,403)
         data = {"username":"guest", "password":"upload-only-test"}
@@ -80,7 +107,7 @@ class FrameTests(unittest.TestCase):
         url = "/image/example.png"
         self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
         self.assertEqual(self.client.put(url,headers=guest,content=buf.getvalue()).status_code,409)
-        for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("GET",url),("DELETE",url),("POST","/users"),
+        for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("DELETE","/users/andy"),("GET",url),("DELETE",url),("POST","/users"),
                             ("PUT","/settings"),("POST","/system/reboot")]:
             self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
         second = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]
