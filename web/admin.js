@@ -1,5 +1,6 @@
 const uiVersion=new URL(document.currentScript.src).searchParams.get('v')
 const $=id=>document.getElementById(id)
+let updating=false, localUpdateMessage='', fanDirty=false, deviceBusy=false
 let token=sessionStorage.token, model, role, timer, stamp
 function notice(message) {
   const box=document.querySelector('output')
@@ -17,7 +18,12 @@ function exit() {
   $('gallery').replaceChildren()
   $('users').replaceChildren()
   model=null
-  $('password').value=''
+  $('passwordBox').close()
+  $('passwordForm').reset()
+  fanDirty=false
+  localUpdateMessage=''
+  $('gear').classList.remove('hasUpdate')
+  $('systemTab').classList.remove('hasUpdate')
   $('account').hidden=true
   $('account').open=false
   $('homeButton').hidden=true
@@ -48,11 +54,11 @@ async function api(url, method='GET', data) {
   }
   const r=await fetch(url,{headers,method,body})
   const backendVersion=r.headers.get('X-Frame-Version')
-  if(uiVersion && backendVersion && backendVersion!==uiVersion){
+  if(!updating && uiVersion && backendVersion && backendVersion!==uiVersion){
     location.reload()
     throw Error('Neue Version verfügbar. Dashboard wird neu geladen.')
   }
-  if (r.status===401) exit()
+  if (r.status===401 && !updating) exit()
   if (!r.ok) {
     const reason=(await r.json().catch(()=>({}))).detail
     throw Error(typeof reason==='string'?reason:'Aktion fehlgeschlagen ('+r.status+')')
@@ -134,6 +140,9 @@ async function refresh(full=false) {
   const identity=await api('/me')
   if(!session||session!==token) return
   role=identity.role
+  $('device').textContent=identity.hostname+' / v'+identity.version+' / by Andy Zwoyczyk'
+  bar('library',identity.storage)
+  $('libraryPercent').textContent=Math.floor(100*identity.storage.used/identity.storage.total)+' %'
   $('identity').textContent=identity.username
   $('account').hidden=false
   $('panel').hidden=role!=='admin'
@@ -141,7 +150,6 @@ async function refresh(full=false) {
   if(role!=='admin') {
     $('login').hidden=true
     document.querySelector('main').hidden=$('logout').hidden=false
-    $('device').textContent=identity.username+' · Upload'
     if(full) showPage()
     return
   }
@@ -150,12 +158,12 @@ async function refresh(full=false) {
   model=data
   $('login').hidden=true
   document.querySelector('main').hidden=$('logout').hidden=false
-  $('device').textContent=data.hostname+'   /   v'+data.version
   $('hardware').textContent=[data.hostname,'Version '+data.version,
     data.temperature!=null?'CPU '+data.temperature.toLocaleString('de-DE')+' °C':'',
     data.rpm!=null?'Lüfter '+data.rpm.toLocaleString('de-DE')+' U/min':''].filter(Boolean).join(' · ')
   renderUsers(data.users,identity.username)
-  $('status').textContent=data.update
+  $('status').textContent=localUpdateMessage||data.update
+  renderRelease(data.release)
   if (full) {
     $('hostname').value=data.hostname
     showPage()
@@ -233,12 +241,34 @@ $('settings').onsubmit=run(async()=>{
   await refresh()
   notice('Anzeige gespeichert')
 })
+$('openPassword').onclick=()=>{
+  $('account').open=false
+  $('passwordForm').reset()
+  $('passwordUser').textContent=$('identity').textContent
+  $('passError').textContent=''
+  $('passwordBox').showModal()
+}
+$('passCancel').onclick=()=>$('passwordBox').close()
+$('passwordBox').onclose=()=>$('passwordForm').reset()
+$('passwordForm').onsubmit=async e=>{
+  e.preventDefault()
+  const send=e.currentTarget.querySelector('button.primary')
+  const password=$('newPassword').value, repeat=$('repeatPassword').value
+  if(password!==repeat){$('passError').textContent='Die neuen Passwörter stimmen nicht überein.';return}
+  send.disabled=true
+  try {
+    await api('/me/password','POST',{current:$('currentPass').value,password,repeat})
+    exit()
+    notice('Passwort geändert. Bitte erneut anmelden.')
+  } catch(err){$('passError').textContent=err.message}
+  finally {send.disabled=false}
+}
 for (const b of document.querySelectorAll('[data-action]')) b.onclick=run(async()=>{
   const action=b.dataset.action
+  if(action==='update') return startUpdate()
   if(!confirm(b.textContent+'?')) return
   await api('/system/'+action,'POST',{password:$(action)?.value||''})
-  if(action==='password') { $('password').value='';exit() }
-  notice(action==='update'?'Update gestartet. Nach dem Neustart erneut anmelden.':'Aktion ausgeführt')
+  notice('Aktion ausgeführt')
   if(action==='hostname') await refresh()
 })
 function showSetup(required) {
@@ -259,7 +289,7 @@ run(async()=>{
   showSetup((await api('/setup')).required)
   if(token) await refresh(true)
 })()
-setInterval(()=>{if(token && role==='admin') refresh().catch(()=>{})},7000)
+setInterval(()=>{if(!updating && token && role && !document.hidden) refresh().catch(()=>{})},7000)
 
 let wifiState, querying=false
 async function wifiRefresh() {
@@ -334,6 +364,7 @@ function showPage(){
   $('pageTitle').focus({preventScroll:true})
   window.scrollTo(0,0)
   if(page==='network') wifiRefresh()
+  if(page==='system') refreshDevice()
   if(page==='branding') run(loadBrand)()
 }
 for(const b of document.querySelectorAll('[data-page]')) b.onclick=()=>{
@@ -345,16 +376,20 @@ window.addEventListener('hashchange',showPage)
 $('choose').onclick=()=>$('files').click()
 document.addEventListener('click',e=>{if(!$('account').contains(e.target)) $('account').open=false})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('account').open) $('account').open=false;else if(role==='admin') location.hash='library'}})
-function setTheme(value){
-  document.documentElement.dataset.theme=value
-  $('theme').setAttribute('aria-pressed',String(value==='light'))
-  $('theme').title=value==='light'?'Dunkle Ansicht':'Helle Ansicht'
+const colorPreference=window.matchMedia('(prefers-color-scheme: light)')
+const choices=document.querySelectorAll('.themeSwitch input')
+function setTheme(){
+  const mode=['dark','light','auto'].includes(localStorage.frameTheme)?localStorage.frameTheme:'dark'
+  document.documentElement.dataset.theme=mode==='auto'?(colorPreference.matches?'light':'dark'):mode
+  document.querySelector('.themeSwitch').dataset.mode=mode
+  for(const choice of choices) choice.checked=choice.value===mode
 }
-setTheme(localStorage.frameTheme==='light'?'light':'dark')
-$('theme').onclick=()=>{
-  localStorage.frameTheme=document.documentElement.dataset.theme==='dark'?'light':'dark'
-  setTheme(localStorage.frameTheme)
+for(const choice of choices) choice.onchange=()=>{
+  if(choice.checked){localStorage.frameTheme=choice.value;setTheme()}
 }
+colorPreference.addEventListener('change',setTheme)
+window.addEventListener('storage',setTheme)
+setTheme()
 
 let brandUrl, brandLoad=0
 function emptyPreview(){
@@ -442,3 +477,126 @@ $('removeLogo').onclick=run(async()=>{
   await loadBrand()
   notice('Logo entfernt')
 })
+
+function renderRelease(info){
+  const available=!!info?.newer
+  for(const id of ['gear','systemTab']) $(id).classList.toggle('hasUpdate',available)
+  $('gear').title=available?'Einstellungen · Update verfügbar':'Einstellungen'
+  $('systemTab').setAttribute('aria-label',available?'Gerät · Update verfügbar':'Gerät')
+  $('versionCheck').classList.toggle('available',available)
+  const checked=info?.checked?new Date(info.checked*1000).toLocaleString('de-DE'):''
+  $('versionCheck').textContent=(!checked?'Versionsprüfung läuft …':
+    available?'Version '+info.latest+' verfügbar':info.newer===false?'Software ist aktuell':'GitHub nicht erreichbar')+
+    (checked?' · '+checked:'')
+}
+function bar(id,item){
+  const gb=n=>(n/1073741824).toLocaleString('de-DE',{maximumFractionDigits:2})+' GiB'
+  $(id+'Bar').value=100*item.used/item.total
+  $(id+'Text').textContent=gb(item.used)+' belegt · '+gb(item.free)+' verfügbar · '+gb(item.total)+' gesamt'
+}
+function renderFan(fan){
+  const allowed=fan.pi5&&fan.installed&&fan.profile!=='custom'
+  $('fanMode').disabled=$('fanSave').disabled=!allowed
+  if(!fanDirty) $('fanMode').value=fan.profile
+  $('fanNote').textContent=!fan.pi5?'Lüfterprofile benötigen einen Raspberry Pi 5.':
+    !fan.installed?'Einmal per SSH einrichten mit sudo bash /opt/picture-frame/current/install-fan.sh':
+    fan.profile==='custom'?'Eigene Lüfterkonfiguration erkannt. Bestehende Werte bleiben erhalten.':
+    fan.pending?'Profil gespeichert. Wirksam nach dem nächsten Neustart.':
+    'Aktiv ab '+({quiet:55,standard:50,performance:43})[fan.profile]+' °C · Änderungen gelten nach einem Neustart.'
+}
+async function refreshDevice(){
+  if(deviceBusy||role!=='admin'||$('system').hidden||document.hidden||updating)return
+  deviceBusy=true
+  try{
+    const d=await api('/device')
+    if(role!=='admin')return
+    bar('disk',d.storage)
+    bar('ram',d.memory)
+    if(d.cpu!=null){
+      $('cpuBar').value=d.cpu
+      $('cpuText').textContent=d.cpu.toLocaleString('de-DE')+' %'
+    }
+    const n=d.uptime
+    $('uptime').textContent=Math.floor(n/86400)+' T · '+[Math.floor(n/3600)%24,Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,'0')).join(':')
+    $('connections').replaceChildren()
+    for(const net of d.network){
+      const p=document.createElement('p')
+      p.textContent=[net.name==='eth0'?'LAN':'WLAN',net.connected?'Verbunden':'Getrennt',net.ssid,
+        net.ips.join(', '),net.signal==null?'':net.signal+' % Signal'].filter(Boolean).join(' · ')
+      $('connections').append(p)
+    }
+    if(!d.network.length) $('connections').textContent='Netzwerkstatus nicht verfügbar'
+    renderFan(d.fan)
+    $('metricError').textContent=''
+  }catch(err){$('metricError').textContent=err.message}
+  finally{deviceBusy=false}
+}
+setInterval(refreshDevice,4000)
+$('fanMode').onchange=()=>{fanDirty=true}
+$('fanForm').onsubmit=run(async e=>{
+  const fan=await api('/device/fan/'+$('fanMode').value,'PUT')
+  fanDirty=false
+  renderFan(fan)
+  notice(fan.pending?'Profil gespeichert. Neustart erforderlich.':'Profil bereits aktiv.')
+})
+$('updateBox').oncancel=e=>e.preventDefault()
+async function startUpdate(){
+  if(updating)return
+  updating=true
+  localUpdateMessage=''
+  $('updateButton').disabled=true
+  $('updateText').textContent='Suche nach neuer Version …'
+  $('updateBox').showModal()
+  let reloading=false
+  try{
+    const response=await api('/system/update','POST',{password:''})
+    if(response.current){
+      localUpdateMessage='Keine neue Version verfügbar. Version '+response.version+' ist installiert.'
+      renderRelease({newer:false,checked:Date.now()/1000})
+      return
+    }
+    const until=Date.now()+620000
+    const steps={downloading:'Neue Version wird geladen …',testing:'Installation wird geprüft …',
+      restarting:'Anwendung startet neu. Die Anmeldung öffnet sich automatisch …'}
+    $('updateText').textContent='Update gestartet …'
+    while(Date.now()<until){
+      await new Promise(resolve=>setTimeout(resolve,1500))
+      let health
+      try{
+        const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(5000)})
+        if(!r.ok)continue
+        health=await r.json()
+      }catch{
+        $('updateText').textContent=steps.restarting
+        continue
+      }
+      const job=health.update
+      if(!health.ready||!job?.job||job.job===response.previous_job)continue
+      if(job.phase==='done'){
+        sessionStorage.removeItem('token')
+        reloading=true
+        location.replace(location.pathname)
+        return
+      }
+      if(job.phase==='failed'){
+        localUpdateMessage='Update fehlgeschlagen. Die bisherige Version bleibt aktiv.'
+        return
+      }
+      if(job.phase==='current'){
+        localUpdateMessage='Keine neue Version verfügbar.'
+        return
+      }
+      $('updateText').textContent=steps[job.phase]||'Update läuft …'
+    }
+    localUpdateMessage='Serverstatus unklar. Bitte die Seite neu laden und die Version prüfen.'
+  }catch(err){localUpdateMessage=err.message}
+  finally{
+    if(!reloading){
+      updating=false
+      $('updateButton').disabled=false
+      $('updateBox').close()
+      $('status').textContent=localUpdateMessage
+      if(localUpdateMessage)notice(localUpdateMessage)
+    }
+  }
+}

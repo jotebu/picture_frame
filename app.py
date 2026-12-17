@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import threading
 import time
+import urllib.request
+from http.client import HTTPException as HTTPClientError
 from pathlib import Path
 from typing import Literal
 
@@ -33,6 +35,8 @@ VIDEO_MAX = 512 * 1024**2
 MAX = 40 * 1024**2
 lock = threading.RLock()
 sessions = {}
+UPDATE_DIR = Path("/run/picture-frame-update")
+password_attempts = {}
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -138,7 +142,51 @@ def files():
             continue
 
 
+space_lock = threading.RLock()
+conversion = None
+MIB = 1024 ** 2
+
+
+def storage_budget():
+    with space_lock:
+        disk = shutil.disk_usage(DATA)
+        capacity = disk.total * 9 // 10
+        free = min(capacity - disk.used, disk.free)
+        if conversion:
+            path, limit = conversion
+            try:
+                written = path.stat().st_size
+            except FileNotFoundError:
+                written = 0
+            free -= max(0, limit - written)
+        free = max(0, free)
+        return dict(total=capacity, used=capacity-free, free=free)
+
+
+def media_write(out, chunk):
+    if not chunk:
+        return
+    with space_lock:
+        if storage_budget()["free"] < len(chunk) + 65536:
+            raise HTTPException(507, "Nicht genügend Speicherplatz für diese Datei")
+        out.write(chunk)
+        out.flush()
+
+
+def reserve_conversion(work):
+    global conversion
+    with space_lock:
+        free = storage_budget()["free"]
+        if free < 8 * MIB:
+            return 0
+        # The single worker can grow a video only up to the reserved file size.
+        limit = min(free - 4 * MIB, 4096 * MIB)
+        conversion = (work, limit + 4 * MIB)
+        return limit
+
+
 def convert_loop():
+    global conversion
     import logging
     previous = set()
     while True:
@@ -153,11 +201,14 @@ def convert_loop():
                 failed = CACHE / (key + ".error")
                 if key not in previous or final.exists() or failed.exists():
                     continue
-                if shutil.disk_usage(DATA).free < 768 * 1024**2:
-                    continue
                 work = CACHE / (key + ".tmp")
+                work.unlink(missing_ok=True)
+                limit = reserve_conversion(work)
+                if not limit:
+                    continue
                 try:
                     subprocess.run([
+                        "prlimit", f"--fsize={limit}:{limit}", "--",
                         "nice", "-n", "15", "ffmpeg", "-nostdin", "-v", "error", "-y",
                         "-protocol_whitelist", "file", "-f", "mov", "-threads", "2", "-i", str(path),
                         "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
@@ -168,7 +219,7 @@ def convert_loop():
                         "-crf", "21", "-c:a", "aac", "-ac", "2", "-movflags", "+faststart",
                         "-f", "mp4", str(work)], check=True, timeout=3600)
                     if stamp(path.stat()) == key:
-                        subprocess.run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-y",
+                        subprocess.run(["prlimit", "--fsize=3145728:3145728", "--", "nice", "-n", "15", "ffmpeg", "-v", "error", "-y",
                                         "-i", str(work), "-frames:v", "1", "-vf", "scale=360:-2",
                                         str(CACHE / (key + ".jpg"))], timeout=60)
                         work.replace(final)
@@ -176,7 +227,9 @@ def convert_loop():
                     logging.exception("Video conversion failed")
                     failed.touch()
                 finally:
-                    work.unlink(missing_ok=True)
+                    with space_lock:
+                        conversion = None
+                        work.unlink(missing_ok=True)
             previous = keep
         except Exception:
             logging.exception("Cache scan failed")
@@ -187,6 +240,8 @@ def convert_loop():
 def start():
     CACHE.mkdir(exist_ok=True)
     threading.Thread(target=convert_loop, daemon=True).start()
+    if DATA == Path("/var/lib/picture-frame"):
+        threading.Thread(target=check_loop, daemon=True).start()
 
 
 def catalog(manage=False):
@@ -234,9 +289,18 @@ def assets(name: str):
     return FileResponse(ROOT / "web" / name)
 
 
+def update_progress():
+    try:
+        job, phase = (UPDATE_DIR / "progress").read_text().strip().split()
+        return {"job": job, "phase": phase}
+    except (OSError, ValueError):
+        return {"job": "", "phase": ""}
+
+
 @app.get("/health")
 def health():
-    return {"version": VERSION, "ready": MEDIA.is_dir() and (AUTH.is_file() or SETUP.is_file())}
+    return {"version": VERSION, "ready": MEDIA.is_dir() and (AUTH.is_file() or SETUP.is_file()),
+            "update": update_progress()}
 
 
 class Login(BaseModel):
@@ -289,7 +353,7 @@ def login(data: Login, request: Request):
 
 @app.get("/me")
 def me(user=Depends(member)):
-    return user
+    return dict(user, storage=storage_budget(), hostname=socket.gethostname(), version=VERSION)
 
 
 class NewUser(BaseModel):
@@ -385,9 +449,9 @@ def fan_rpm():
 
 @app.get("/manage", dependencies=[Depends(admin)])
 def manage():
-    status = Path("/run/picture-frame-update/status")
+    status = UPDATE_DIR / "status"
     temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
-    return dict(**catalog(True), logo_slots=[slot for slot in ("fixed", "custom")
+    return dict(**catalog(True), release=release_info, logo_slots=[slot for slot in ("fixed", "custom")
                                               if logo_path(slot).is_file()], rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
                 users=[{"username": name, "role": info["role"]} for name, info in accounts().items()
                        if not info.get("primary")],
@@ -442,9 +506,7 @@ async def upload(name: str, request: Request, user=Depends(member)):
             async for chunk in request.stream():
                 if f.tell() + len(chunk) > (VIDEO_MAX if video else MAX):
                     raise HTTPException(413, "Maximal 40 MiB pro Bild und 512 MiB pro Video")
-                if shutil.disk_usage(DATA).free < len(chunk) + 512 * 1024**2:
-                    raise HTTPException(507, "Zu wenig freier Speicher")
-                f.write(chunk)
+                media_write(f, chunk)
             f.flush()
             os.fsync(f.fileno())
             f.close()
@@ -510,29 +572,59 @@ def settings(data: Settings):
         save(CONFIG, data.dict())
 
 
+class PasswordChange(BaseModel):
+    current: str
+    password: str
+    repeat: str
+
+
+@app.post("/me/password", dependencies=[Depends(member)])
+def change_password(data: PasswordChange, request: Request):
+    with lock:
+        username = member(request)["username"]
+        users = accounts()
+        record = users[username]
+        now = time.monotonic()
+        if now < password_attempts.get(username, 0):
+            raise HTTPException(429, "Bitte kurz warten und erneut versuchen")
+        if len(data.current) > 100 or not hmac.compare_digest(
+                digest(data.current, record["salt"]), record["hash"]):
+            password_attempts[username] = now + 2
+            raise HTTPException(400, "Aktuelles Passwort ist falsch")
+        if data.password != data.repeat:
+            raise HTTPException(400, "Die neuen Passwörter stimmen nicht überein")
+        if data.password == data.current:
+            raise HTTPException(400, "Bitte ein anderes Passwort wählen")
+        credentials = Login(username=username, password=data.password)
+        record.update(account(credentials, record["role"]))
+        save(AUTH, users)
+        revoke_sessions(username)
+        password_attempts.pop(username, None)
+        return {"ok": True}
+
+
 @app.post("/system/{action}", dependencies=[Depends(admin)])
 def system(action: str, data: Login, request: Request):
-    value = data.password
-    if action not in ("password", "hostname", "update", "reboot"):
+    if action not in ("hostname", "update", "reboot"):
         raise HTTPException(404)
-    if action == "password" and not re.fullmatch(r"[^\x00-\x1f]{12,100}", value):
-        raise HTTPException(400, "12 bis 100 Zeichen erforderlich")
+    value = data.password if action == "hostname" else ""
     if action == "hostname" and not re.fullmatch(r"[a-z][a-z0-9-]{0,13}[a-z0-9]", value):
         raise HTTPException(400, "Hostname mit 2 bis 15 Zeichen erforderlich")
+    if action == "update":
+        result = check_version()
+        if result["newer"] is None:
+            raise HTTPException(503, "GitHub nicht erreichbar oder Versionsangabe ungültig.")
+        if not result["newer"]:
+            return {"ok": True, "current": True, "version": VERSION}
     with lock:
-        if action == "password":
-            users = accounts()
-            data.username = admin(request)["username"]
-            users[data.username].update(account(data, "admin"))
-            save(AUTH, users)
-            revoke_sessions(data.username)
-            return {"ok": True}
+        admin(request)
+        before = update_progress()["job"] if action == "update" else None
         try:
             subprocess.run(["sudo", "-n", "/usr/local/sbin/frame-control", action],
                            input=value, text=True, timeout=25, check=True)
         except subprocess.SubprocessError:
             raise HTTPException(503, "Systemaktion fehlgeschlagen")
-    return {"ok": True}
+    return {"ok": True, "previous_job": before}
 
 
 class WifiRequest(BaseModel):
@@ -639,7 +731,10 @@ async def store_logo(request: Request, corner: Corner, slot: LogoSlot | None = N
         with tempfile.NamedTemporaryFile(dir=DATA, delete=False) as out:
             tmp = Path(out.name)
             try:
-                await run_in_threadpool(image.save, out, "PNG")
+                from io import BytesIO
+                encoded = BytesIO()
+                await run_in_threadpool(image.save, encoded, "PNG")
+                media_write(out, encoded.getbuffer())
                 out.flush()
                 os.fsync(out.fileno())
                 out.close()
@@ -662,3 +757,130 @@ def delete_logo(slot: LogoSlot | None = None):
         selected = slot or logo_config()["slot"]
         logo_path(selected).unlink(missing_ok=True)
         # Keep the selection so a previously inactive logo cannot appear unexpectedly.
+
+
+release_info = {"checked": None, "newer": None, "latest": None}
+check_lock = threading.Lock()
+cpu_lock = threading.Lock()
+cpu_previous = None
+
+
+def version_number(value):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value):
+        raise ValueError("Invalid version")
+    return tuple(map(int, value.split(".")))
+
+
+def check_version():
+    global release_info
+    with check_lock:
+        try:
+            url = "https://raw.githubusercontent.com/jotebu/picture_frame/main/VERSION"
+            req = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
+            with urllib.request.urlopen(req, timeout=9) as response:
+                latest = response.read(64).decode("ascii").strip()
+            newer = version_number(latest) > version_number(VERSION)
+            release_info = dict(checked=int(time.time()), newer=newer, latest=latest)
+        except (OSError, ValueError, EOFError, HTTPClientError):
+            release_info = dict(checked=int(time.time()), newer=None, latest=None)
+        return release_info
+
+
+def check_loop():
+    while True:
+        try:
+            info = check_version()
+            time.sleep(21600 if info["newer"] is not None else 900)
+        except Exception:
+            time.sleep(900)
+
+
+def cpu_load():
+    global cpu_previous
+    with cpu_lock:
+        parts = list(map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
+        total, idle = sum(parts), parts[3] + parts[4]
+        previous = cpu_previous
+        cpu_previous = (total, idle)
+        if not previous or total <= previous[0]:
+            return None
+        return round(max(0, min(100, 100 * (1 - (idle - previous[1]) / (total - previous[0])))), 1)
+
+
+def interface_state():
+    result = []
+    try:
+        lines = subprocess.check_output(["ip", "-j", "address", "show"], text=True, timeout=2)
+        for link in json.loads(lines):
+            name = link["ifname"]
+            if name not in ("eth0", "wlan0"):
+                continue
+            ips = [ip["local"] for ip in link["addr_info"] if ip["family"] == "inet"]
+            result.append(dict(name=name, connected="LOWER_UP" in link.get("flags", []),
+                               ips=ips, signal=None, ssid=None))
+            if name != "wlan0" or not ips:
+                continue
+            if "192.168.4.1" in ips:
+                result[-1]["ssid"] = "Bilderrahmen-Setup"
+                continue
+            rows = subprocess.check_output(
+                ["nmcli", "-t", "-e", "no", "-f", "IN-USE,SIGNAL,SSID", "device", "wifi",
+                 "list", "ifname", name, "--rescan", "no"], timeout=3, text=True)
+            for row in rows.splitlines():
+                if row.startswith("*:"):
+                    _, strength, ssid = row.split(":", 2)
+                    result[-1].update(signal=int(strength), ssid=ssid)
+                    break
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        pass
+    return result
+
+
+def fan_state():
+    profile = "standard"
+    try:
+        model = Path("/proc/device-tree/model").read_text().rstrip("\0")
+        config = Path("/boot/firmware/config.txt").read_text()
+        match = re.search(r"^# picture_frame fan begin\n# profile (quiet|performance)\n", config, re.M)
+        if match:
+            profile = match.group(1)
+        elif re.search(r"(?m)^\s*dtparam=.*fan_temp", config):
+            profile = "custom"
+    except OSError:
+        model = ""
+    return dict(profile=profile, pi5=model.startswith("Raspberry Pi 5"),
+                installed=Path("/usr/local/sbin/frame-fan").is_file(),
+                pending=Path("/run/picture-frame-fan-pending").exists())
+
+
+@app.get("/device", dependencies=[Depends(admin)])
+def device():
+    storage = storage_budget()
+    mem = {}
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        key, value = line.split(":", 1)
+        if key in ("MemTotal", "MemAvailable"):
+            mem[key] = int(value.split()[0]) * 1024
+    return dict(cpu=cpu_load(), uptime=int(float(Path("/proc/uptime").read_text().split()[0])),
+                memory=dict(total=mem["MemTotal"], used=mem["MemTotal"]-mem["MemAvailable"],
+                            free=mem["MemAvailable"]),
+                storage=storage,
+                network=interface_state(), fan=fan_state())
+
+
+fan_lock = threading.Lock()
+
+
+@app.put("/device/fan/{profile}", dependencies=[Depends(admin)])
+def change_fan(profile: Literal["quiet", "standard", "performance"], request: Request):
+    with fan_lock:
+        admin(request)
+        state = fan_state()
+        if not state["pi5"] or not state["installed"]:
+            raise HTTPException(409, "Pi 5 und installierter Lüfterdienst erforderlich")
+        try:
+            subprocess.run(["sudo", "-n", "/usr/local/sbin/frame-fan", profile],
+                           check=True, timeout=12, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            raise HTTPException(409, "Profil nicht geändert. Bestehende Lüftereinstellungen prüfen.")
+        return fan_state()

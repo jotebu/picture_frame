@@ -3,19 +3,36 @@
 <title>Bilderrahmen</title><link rel="stylesheet" href="/assets/style.css?v=__FRAME_VERSION__"><link rel="stylesheet" href="/assets/logo.css?v=__FRAME_VERSION__"></head>
 <body><header><div class="brand"><svg width="49" height="38" viewBox="0 0 49 38" fill="none" aria-hidden="true"><rect x="2" y="2" width="45" height="34" rx="6" stroke="currentColor" stroke-width="3"/><path d="M8 29 20 14l9 11 5-6 8 10" fill="currentColor"/><circle cx="34" cy="11" r="4" fill="currentColor"/></svg><span>Bilderrahmen</span></div>
 <h1 id="pageTitle" tabindex="-1">Bilderrahmen</h1>
-<div class="actions"><button aria-label="Zur Mediathek" title="Zur Mediathek" data-page="library" id="homeButton" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg></button><button id="gear" data-page="settings" title="Einstellungen" aria-label="Einstellungen" hidden><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 2 .9L19 4l2 3.5-1.8 1.8.2 2.3L22 13l-1.2 3.8-2.7-.1-1.5 1.7.2 2.5L13 22l-1.2-2-2.3-.3L7.6 21 4.5 18l1-2.4-.8-1.9L2 13V9l2.5-.3 1-2L5 5l3-2 2 1z"/><circle cx="12" cy="12" r="3.6"/></svg></button><button id="theme" title="Darstellung wechseln" aria-label="Darstellung wechseln"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12Z"/></svg></button>
+<div class="actions"><button aria-label="Zur Mediathek" title="Zur Mediathek" data-page="library" id="homeButton" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg></button><button id="gear" data-page="settings" title="Einstellungen" aria-label="Einstellungen" hidden><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 2 .9L19 4l2 3.5-1.8 1.8.2 2.3L22 13l-1.2 3.8-2.7-.1-1.5 1.7.2 2.5L13 22l-1.2-2-2.3-.3L7.6 21 4.5 18l1-2.4-.8-1.9L2 13V9l2.5-.3 1-2L5 5l3-2 2 1z"/><circle cx="12" cy="12" r="3.6"/></svg></button>
 <details id="account" hidden><summary aria-label="Kontomenü"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg></summary>
 <div class="menu"><strong id="identity"></strong>
+<div class="themeSwitch" role="group" aria-label="Darstellung">
+<label><input name="theme" type="radio" value="dark" checked><span>Dunkel</span></label>
+<label><input name="theme" type="radio" value="light"><span>Hell</span></label>
+<label><input name="theme" type="radio" value="auto" title="Systemeinstellung verwenden"><span>Auto</span></label>
+</div>
+<button id="openPassword"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg> Passwort ändern</button>
 <button id="logout" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg> Abmelden</button></div></details></div></header>
+<dialog id="passwordBox" aria-labelledby="passwordTitle">
+<form id="passwordForm"><h2 id="passwordTitle">Passwort ändern</h2>
+<p id="passwordUser"></p>
+<label>Aktuelles Passwort<input type="password" id="currentPass" autocomplete="current-password" maxlength="100" required autofocus></label>
+<label>Neues Passwort<input type="password" id="newPassword" autocomplete="new-password" placeholder="Mindestens 12 Zeichen" required minlength="12" maxlength="100"></label>
+<label>Neues Passwort wiederholen<input type="password" id="repeatPassword" autocomplete="new-password" required minlength="12" maxlength="100"></label>
+<p id="passError" role="alert"></p>
+<div class="row"><button id="passCancel" type="button">Abbrechen</button><button class="primary">Speichern</button></div>
+</form></dialog>
 <form id="login"><h2 id="heading">Anmelden</h2><label id="first" hidden>Einrichtungscode vom Pi<input id="code" autocomplete="off"></label>
 <label>Benutzername<input id="username" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary" id="submitLogin">Anmelden</button></form>
 <main hidden>
 <nav id="categories" aria-label="Einstellungen" hidden>
-<button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button data-page="system">Gerät</button>
+<button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button id="systemTab" data-page="system">Gerät</button>
 </nav>
 <section id="library" hidden class="surface">
 <div class="row"><div><h2 id="mediaTitle">Fotos und Videos</h2><p id="uploadHint" hidden>Lade neue Dateien hoch. Bereits vorhandene Dateien bleiben erhalten.</p></div>
 <button class="primary" id="choose"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg> Medien hinzufügen</button><input id="files" type="file" accept=".jpeg,.jpg,.png,.webp,.mov,.mp4,.3gp,.m4v" multiple hidden></div>
+<div class="librarySpace"><div class="row"><strong>Speicher</strong><span id="libraryPercent"></span></div>
+<progress id="libraryBar" max="100" aria-label="Speicherbelegung"></progress><small id="libraryText"></small></div>
 <div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
 <section id="gallery"></section></div></section>
 <form id="settings" class="surface" hidden><h2>Wiedergabe</h2><div class="grid">
@@ -61,14 +78,29 @@
 <form id="changeKey"><label>Neues Hotspot-Passwort<input id="apKey" type="password" autocomplete="new-password" required minlength="12" maxlength="63" placeholder="12 bis 63 Zeichen"></label>
 <button>Hotspot-Passwort ändern</button></form>
 </section>
-<section id="system" class="surface" hidden><h2>Gerät und Zugang</h2><p id="hardware"></p>
-<div class="grid"><label>Gerätename<input id="hostname" maxlength="15"><button data-action="hostname">Namen ändern</button></label>
-<label>Neues Passwort<input type="password" id="password" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"><button data-action="password">Passwort ändern</button></label></div>
-<p id="status"></p><button data-action="update">GitHub-Update starten</button> <button data-action="reboot">Neu starten</button>
+<section id="system" class="surface" hidden>
+<h2>Gerät</h2><p id="hardware"></p>
+<div class="metrics">
+<div><h3>Speicher</h3><progress id="diskBar" max="100" aria-label="Speicherbelegung"></progress><p id="diskText"></p></div>
+<div><h3>Arbeitsspeicher</h3><progress id="ramBar" max="100" aria-label="Arbeitsspeicherbelegung"></progress><p id="ramText"></p></div>
+<div><h3>CPU-Auslastung</h3><progress id="cpuBar" max="100" aria-label="CPU-Auslastung"></progress><p id="cpuText">Wird gemessen …</p></div>
+<div><h3>Betriebszeit</h3><p id="uptime">–</p></div>
+</div>
+<p id="metricError" role="status"></p>
+<h3>Netzwerkstatus</h3><div id="connections"></div>
+<form id="fanForm" class="deviceBlock"><h3>Automatische Lüftersteuerung</h3>
+<p>Der Pi 5 erhöht die Drehzahl bei steigender Temperatur automatisch. Volle Leistung spätestens ab 75 °C.</p>
+<div class="lineForm"><label>Profil<select id="fanMode"><option value="quiet">Leise</option><option value="standard">Standard</option><option value="performance">Leistung</option></select></label>
+<button id="fanSave" disabled>Profil speichern</button></div>
+<p id="fanNote" role="status"></p></form>
+<div class="lineForm deviceBlock"><label>Gerätename<input id="hostname" maxlength="15"></label><button data-action="hostname">Namen ändern</button></div>
+<div class="deviceBlock"><h3>Software</h3><p id="versionCheck"></p>
+<p id="status" role="status"></p>
+<div class="row"><button id="updateButton" class="primary" data-action="update">GitHub-Update starten</button><button data-action="reboot">Neu starten</button></div></div>
 </section><section id="members" class="surface" hidden><h2>Benutzer</h2>
 <div id="users"></div>
 <form id="newuser"><h3>Neues Konto</h3><div class="grid"><label>Benutzername<input id="newname" autocapitalize="none" spellcheck="false" required autocomplete="off"></label>
 <label>Passwort<input type="password" id="newpass" required minlength="12" maxlength="100" autocomplete="new-password" placeholder="Mindestens 12 Zeichen"></label>
 <label>Rolle<select id="newrole"><option value="upload">User</option><option value="admin">Admin</option></select></label></div>
-<button class="primary">Benutzer anlegen</button></form></section><footer id="device"></footer></main><output hidden></output>
+<button class="primary">Benutzer anlegen</button></form></section><footer id="device"></footer></main><dialog id="updateBox" aria-labelledby="updateTitle"><h2 id="updateTitle">Softwareupdate</h2><p id="updateText" role="status"></p><progress aria-label="Update läuft"></progress></dialog><output hidden></output>
 <script src="/assets/admin.js?v=__FRAME_VERSION__"></script></body></html>

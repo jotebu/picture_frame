@@ -4,6 +4,8 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -107,7 +109,7 @@ class FrameTests(unittest.TestCase):
         url = "/image/example.png"
         self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
         self.assertEqual(self.client.put(url,headers=guest,content=buf.getvalue()).status_code,409)
-        for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("DELETE","/users/andy"),("GET",url),("DELETE",url),("POST","/users"),
+        for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("GET","/device"),("PUT","/device/fan/quiet"),("DELETE","/users/andy"),("GET",url),("DELETE",url),("POST","/users"),
                             ("PUT","/settings"),("POST","/system/reboot")]:
             self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
         second = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]
@@ -149,6 +151,61 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(app.logo_info()["slot"], "fixed")
         self.client.delete("/logo?slot=fixed",headers=self.auth).raise_for_status()
         self.assertIsNone(app.logo_info())
+
+    def test_password_for_both_roles(self):
+        for role in ("upload", "admin"):
+            name = "change-" + role
+            data = dict(username=name, role=role, password="original-test-pass")
+            self.client.post("/users", headers=self.auth, json=data).raise_for_status()
+            def login():
+                return {"x-frame":self.client.post("/login", headers={"x-frame":"login"},
+                                                   json=data).json()["token"]}
+            token = login()
+            payload = dict(current=data["password"], password="new-test-password",
+                           repeat="new-test-password", username="andy", role="admin")
+            self.assertEqual(self.client.post("/me/password", headers=token,
+                                             json=dict(payload, repeat="different")).status_code, 400)
+            self.client.post("/me/password", headers=token, json=payload).raise_for_status()
+            self.assertEqual(self.client.get("/me",headers=token).status_code,401)
+            data["password"] = payload["password"]
+            self.assertEqual(self.client.get("/me",headers=login()).json()["role"],role)
+            self.assertTrue(app.accounts()["andy"]["primary"])
+            self.client.delete("/users/"+name,headers=self.auth).raise_for_status()
+        self.assertEqual(self.client.post("/me/password",json=payload).status_code,401)
+
+    def test_no_update(self):
+        self.assertGreater(app.version_number("1.0.10"),app.version_number("1.0.9"))
+        with patch.object(app, "check_version", return_value={"newer":False}), patch.object(app.subprocess,"run") as call:
+            result = self.client.post("/system/update", headers=self.auth, json={"password":""})
+            self.assertTrue(result.json()["current"])
+            call.assert_not_called()
+
+    def test_budget(self):
+        unit = 1024**2
+        disk = SimpleNamespace(total=100*unit, used=80*unit, free=19*unit)
+        with patch.object(app.shutil, "disk_usage", return_value=disk), patch.object(app, "conversion", None):
+            self.assertEqual(app.storage_budget(),dict(total=90*unit, used=80*unit, free=10*unit))
+            self.assertGreater(app.reserve_conversion(app.DATA/"test.tmp"),0)
+            self.assertEqual(app.storage_budget()["free"],0)
+            self.assertEqual(self.client.put("/image/full.jpg",headers=self.auth,content=b"data").status_code,507)
+            self.assertFalse((app.MEDIA/"full.jpg").exists())
+            app.conversion = None
+            disk.used = 91*unit
+            self.assertEqual(app.storage_budget()["free"],0)
+
+    def test_fan_profiles(self):
+        from deploy.fan import changed_config, PROFILES
+        base = "[all]\ndtparam=audio=on\n"
+        quiet = changed_config(base,"quiet")
+        self.assertIn("fan_temp0=55000",quiet)
+        self.assertIn("fan_temp3_speed=255",quiet)
+        for profile, temps in PROFILES.items():
+            self.assertLessEqual(temps[-1],75000)
+            self.assertEqual(changed_config(changed_config(quiet,profile),"standard"),base)
+        with self.assertRaises(ValueError):
+            changed_config(base+"dtparam=fan_temp0=52000","quiet")
+        with self.assertRaises(ValueError):
+            changed_config(base,"off")
 
     def test_auth(self):
         for url in ("/state", "/manage", "/image/x.jpg", "/show"):

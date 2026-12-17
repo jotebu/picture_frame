@@ -66,3 +66,33 @@ article button{min-width:44px}
 .member strong{overflow-wrap:anywhere}
 .member select:disabled{opacity:.8}
 @media(max-width:550px){.member{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.member strong{grid-column:1/-1}}
+
+dialog{width:min(92vw,440px);padding:24px;border:1px solid var(--edge);background:var(--field);color:var(--ink);border-radius:18px;box-shadow:0 12px 50px #06142655}
+dialog::backdrop{background:#071526a8;backdrop-filter:blur(4px)}
+dialog label{margin:12px 0}#passError,#metricError{color:var(--danger)}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.metrics>div{border:1px solid var(--edge);padding:16px;border-radius:12px;background:var(--tint)}
+.metrics h3,.deviceBlock h3{margin-top:0}.metrics p{margin:7px 0 0}
+progress{accent-color:var(--action);height:12px;width:100%}
+#uptime{font-size:1.35rem;color:var(--ink)}
+.deviceBlock{margin-top:20px;padding-top:18px;border-top:1px solid var(--edge)}
+.lineForm{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.lineForm label{flex:1 1 220px}.lineForm input,.lineForm select{margin-bottom:0}
+#connections p{margin:5px 0}
+.hasUpdate{position:relative}
+.hasUpdate::after{content:"";position:absolute;right:3px;top:3px;width:10px;height:10px;background:#fa4057;border:2px solid var(--base);border-radius:50%}
+#versionCheck.available{color:var(--action);font-weight:600}
+@media(max-width:570px){.metrics{grid-template-columns:1fr}.lineForm button{width:100%}#system .deviceBlock .row button{width:100%}}
+
+.librarySpace{margin:20px 0 6px}.librarySpace progress{display:block;margin:7px 0}
+#libraryPercent{color:var(--action);font-weight:600}
+
+.themeSwitch{display:grid;grid-template-columns:repeat(3,1fr);margin:4px 0 10px;padding:3px;position:relative;background:var(--tint);border-radius:24px;border:1px solid var(--edge)}
+.themeSwitch::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px)/3);border-radius:24px;background:var(--action);transition:transform .18s ease}
+.themeSwitch[data-mode=light]::before{transform:translateX(100%)}
+.themeSwitch[data-mode=auto]::before{transform:translateX(200%)}
+.themeSwitch label{position:relative;text-align:center;cursor:pointer;line-height:38px;font-size:.9rem}
+.themeSwitch input{position:absolute;opacity:0;inset:0;height:100%;margin:0;min-height:0;cursor:pointer}
+.themeSwitch input:checked+span{color:var(--inverse);font-weight:700}
+.themeSwitch input:focus-visible+span{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+@media(prefers-reduced-motion:reduce){.themeSwitch::before{transition:none}}

@@ -26,7 +26,7 @@ if id framebilder >/dev/null 2>&1 && [[ ! -f $base/installed ]]; then
     exit 1
 fi
 apt-get update
-apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil chromium ffmpeg curl git sudo avahi-daemon network-manager python3-dbus dnsmasq-base iw nftables
+apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil chromium ffmpeg util-linux curl git sudo avahi-daemon network-manager python3-dbus dnsmasq-base iw nftables
 systemctl enable --now NetworkManager
 if ! iw reg get | grep -Eq 'country [A-Z]{2}:'; then
     read -rp 'WLAN-Ländercode für den Betriebsort [DE]: ' country
@@ -71,6 +71,7 @@ python3 -IB "$release/deploy/wifi.py" --check
 install -d -m 755 /usr/local/lib/picture-frame
 install -m 644 deploy/wifi.py /usr/local/lib/picture-frame/wifi.py
 install -m 644 deploy/frame-wifi.service /etc/systemd/system/
+bash ./install-fan.sh
 install -m 755 deploy/frame-control /usr/local/sbin/frame-control
 install -m 644 deploy/picture-frame*.service /etc/systemd/system/
 install -m 644 deploy/frame-kiosk.service /etc/systemd/user/

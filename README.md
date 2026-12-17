@@ -1,4 +1,4 @@
-# picture_frame · 1.0.3
+# picture_frame · 1.0.4
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -31,7 +31,7 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 
 ## Dashboard
 
-Nach dem Login öffnet sich die Mediathek direkt. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Upload-Konten gelangen direkt zum Dateiupload. Der Hell-/Dunkelmodus bleibt auf dem jeweiligen Gerät gespeichert.
+Nach dem Login öffnet sich die Mediathek direkt. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Upload-Konten gelangen direkt zum Dateiupload. Im Kontomenü oben rechts wählen alle Benutzer Dunkel, Hell oder Auto. Auto folgt der Systemeinstellung. Die Auswahl wird im jeweiligen Browser gespeichert. Unter „Passwort ändern“ das bisherige Passwort und zweimal das neue eingeben. Danach nur das betroffene Konto neu anmelden.
 
 **Upgrade von 0.3.0** Für die Kurzadresse im Hotspot einmal im ursprünglichen Klon `git pull --ff-only && sudo bash install.sh` ausführen. Das bereits eingerichtete Hotspot-Passwort bleibt erhalten. Das Dashboard-Update allein aktualisiert nur die Webanwendung. Im Hotspot leitet der WLAN-Dienst HTTP auf Port 80 an 8080 weiter, ausschließlich für wlan0 und 192.168.4.1. Die alte Adresse mit Port 8080 funktioniert weiter. Im normalen Standortnetz bleibt es bei Port 8080.
 
@@ -74,19 +74,38 @@ Die Vorschau zeigt die gewählte Position im Quer- oder Hochformat. **Logo speic
 | Mediathek und Vorschau öffnen | Ja | Nein |
 | Sortieren und Anzeige konfigurieren | Ja | Nein |
 | Benutzer anlegen und entfernen | Ja | Nein |
-| Neustart, Gerätename, Admin-Passwort, Update | Ja | Nein |
+| Eigenes Passwort und Darstellung ändern | Ja | Ja |
+| Neustart, Gerätename, Lüfterprofil, Update | Ja | Nein |
 
 Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wählen oder in der Kontoliste ändern. User ist vorausgewählt und entspricht dem bisherigen Upload-Konto. Die bisherigen Kennwörter bleiben beim Rollenwechsel erhalten. Admins können weitere Admins anlegen. Das bei der Einrichtung angelegte Hauptkonto ist immer Admin. Es wird in der Benutzerverwaltung weder aufgelistet noch zur Änderung oder Löschung freigegeben. Bei alten Installationen ohne Markierung übernimmt das erste noch vorhandene Admin-Konto in der gespeicherten Reihenfolge diese Funktion. Ein zusätzliches Konto kann sich nicht selbst löschen. Nur Admins dürfen Rollen zuweisen. Änderungen der Rolle und Löschungen beenden laufende Sitzungen des betroffenen Kontos. Medien bleiben erhalten. Neue Dateien erscheinen ohne Freigabeschritt auf dem TV. Nur vertrauenswürdige Personen einladen. Sitzungen enden spätestens nach zwölf Stunden oder bei Neustart des Servers.
 
 - **Fotos** – JPG/JPEG, PNG und WebP bis 40 MiB und 32 Megapixel. Chromium wertet die EXIF-Ausrichtung aus. Bei HEIC-Fotos vor dem Hochladen als JPEG exportieren.
-- **Handyvideos** – MOV, MP4, M4V und 3GP bis 512 MiB pro Datei. FFmpeg prüft den Videostream und erstellt eine H.264/AAC-Kopie mit 30 fps bis Full HD im Quer- oder Hochformat. Die Drehinformation des Videos wird beim Umwandeln berücksichtigt. HEVC kann besonders bei 4K auf dem Pi länger dauern. HDR/Dolby Vision wird nicht farbverbindlich konvertiert. Für vorhersehbare Farben SDR aufnehmen. Für Originale und Kopien ausreichend Platz lassen. Unter 768 MiB freiem Speicher wartet die Konvertierung.
+- **Handyvideos** – MOV, MP4, M4V und 3GP bis 512 MiB pro Datei. FFmpeg prüft den Videostream und erstellt eine H.264/AAC-Kopie mit 30 fps bis Full HD im Quer- oder Hochformat. Die Drehinformation des Videos wird beim Umwandeln berücksichtigt. HEVC kann besonders bei 4K auf dem Pi länger dauern. HDR/Dolby Vision wird nicht farbverbindlich konvertiert. Für vorhersehbare Farben SDR aufnehmen. Für Originale und Kopien ausreichend Platz lassen. Bei knappem Speicher kann die Konvertierung warten oder fehlschlagen.
 - **Anzeige** – Bilddauer 1 bis 86400 Sekunden. Videos spielen bis zum Ende, Ton ist anfangs aus. Pause 0 bis 60 Sekunden. Eine positive Pause zeigt die Hintergrundfarbe und ersetzt die Überblendung. Dateien per Pfeil verschieben oder Zufall wählen. Neue Dateien folgen alphabetisch auf die manuell sortierten.
 - **Effekte** – Direkter Wechsel, Überblenden, links oder aufwärts schieben, Zoom, Wischen, über Schwarz oder Zufall. Dauer 0 bis 5000 ms, begrenzt auf die Bilddauer bzw. Videolänge. Ken Burns animiert Fotos durch leichten Zoom und Schwenk. Für vollständig sichtbare Texttafeln die Bewegung ausschalten und „Vollständig anzeigen“ wählen.
 - **Ausrichtung** – 0°, 90°, 180° oder 270°. Nur die Medienfläche wird gedreht. Wenn der Desktop schon gedreht ist, 0° wählen.
 
+## Gerät und Speicher
+
+Die Mediathek zeigt beiden Rollen die nutzbare Kapazität des lokalen Dateisystems. Systemdateien und temporäre Videokopien zählen bei der Belegung mit. Das Backend begrenzt Medien auf eine Gesamtbelegung von 90 % des Dateisystems. Externe Schreibvorgänge sind von dieser Anwendung unabhängig. Während einer Umwandlung wird Platz für Video und Vorschau vorübergehend reserviert.
+
+Unter **Gerät** erscheinen CPU-Auslastung, RAM, Speicher, Betriebszeit, Temperatur, Lüfterdrehzahl und Netzwerkstatus. Die CPU-Anzeige braucht zwei Messungen. Der Pi prüft bei Programmstart und alle sechs Stunden die VERSION auf GitHub. Bei Verbindungsfehlern versucht er es nach 15 Minuten erneut. Eine neuere Version wird mit einem roten Punkt gemeldet.
+
+### Automatische Kühlung für den Raspberry Pi 5
+
+Bei bisherigen Installationen einmal **nach dem Dashboard-Update** über SSH `sudo bash /opt/picture-frame/current/install-fan.sh` ausführen. Die Neuinstallation richtet den Helfer bereits ein. Der Helfer erlaubt nur drei feste Firmwareprofile. Das Einrichten des Helfers ändert die aktuelle Kurve nicht. Vorausgesetzt wird ein funktionierender, vom Pi gesteuerter Lüfter am offiziellen Lüfteranschluss. Keine eigene Lüfterkurve oder zusätzliche Lüftersteuerung parallel verwenden.
+
+| Profil | Stufe 1 | Stufe 2 | Stufe 3 | Volle Leistung |
+| --- | ---: | ---: | ---: | ---: |
+| Leise | 55 °C | 60 °C | 67,5 °C | 75 °C |
+| Standard (Systemvorgabe) | 50 °C | 60 °C | 67,5 °C | 75 °C |
+| Leistung | 43 °C | 52 °C | 60 °C | 70 °C |
+
+Profil speichern und den Pi anschließend über „Neu starten“ neu booten. Linux regelt die Drehzahl unabhängig von der Webanwendung. Standard entfernt nur den von picture_frame verwalteten Abschnitt in /boot/firmware/config.txt. Die erste Änderung sichert die ursprüngliche Datei als config.txt.before-picture-frame-fan neben der Konfiguration. Nach dem Neustart Temperatur und Drehzahl unter Last prüfen.
+
 ## Update und Sicherung
 
-Unter **Gerät und Zugang** wird ein Update vom öffentlichen Branch `main` gestartet. Nur verwenden, wenn diesem Repository vertraut wird. Es ist keine Signaturprüfung eingerichtet. Der Updater prüft Skripte und Tests vor dem Wechsel, startet den Dienst neu und schaltet bei fehlgeschlagenem HTTP-Starttest auf die vorherige Programmversion zurück. Nach dem Wechsel neu anmelden. Der Laufstatus ist unter Gerät und Zugang sichtbar. Betriebssystem, Pakete, systemd-Einheiten und der privilegierte Helfer werden dadurch nicht ausgetauscht. Bei Änderungen daran die Installationsanleitung der neuen Version beachten und gegebenenfalls `git pull --ff-only && bash install.sh` im ursprünglichen Klon ausführen.
+Unter **Gerät** prüft „GitHub-Update starten“ direkt die Versionsnummer des öffentlichen Branches `main`. Nur bei einer höheren Version startet die Installation. Das Fortschrittsfenster bleibt bis zur Rückmeldung des Servers geöffnet. Nur verwenden, wenn diesem Repository vertraut wird. Es ist keine Signaturprüfung eingerichtet. Der Updater prüft Skripte und Tests vor dem Wechsel, startet den Dienst neu und schaltet bei fehlgeschlagenem HTTP-Starttest auf die vorherige Programmversion zurück. Nach dem Wechsel neu anmelden. Der Laufstatus ist unter Gerät sichtbar. Betriebssystem, Pakete, systemd-Einheiten und der privilegierte Helfer werden dadurch nicht ausgetauscht. Bei Änderungen daran die Installationsanleitung der neuen Version beachten und gegebenenfalls `git pull --ff-only && bash install.sh` im ursprünglichen Klon ausführen.
 
 Programm unter `/opt/picture-frame/current`, Originale unter `/var/lib/picture-frame/bilder`, Einstellungen und Konten unter `/var/lib/picture-frame`. Dieses Verzeichnis regelmäßig geschützt sichern. Der Unterordner `cache` enthält nur neu erzeugbare Videokopien und Vorschaubilder. Lokale Daten gehören nicht in Git. Löschen im Dashboard entfernt das Original endgültig.
 
