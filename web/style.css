@@ -190,16 +190,19 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 /* Mobile media library */
 .mobileTile{display:none}
 @media (max-width:650px), (max-width:960px) and (pointer:coarse){
-  body:has(main:not([hidden]) #library:not([hidden]))>header,
+  body:has(>main:not([hidden]))>header,
   body:has(main:not([hidden]) #library:not([hidden]) #gallery>article)>header{
-    grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:8px 3%;border-bottom:1px solid var(--edge)
+    width:100%;grid-template-columns:37px minmax(0,1fr) auto;grid-template-rows:44px;
+    gap:8px;padding:8px 3%;border-bottom:1px solid var(--edge)
   }
-  body:has(main:not([hidden]) #library:not([hidden])) header .brand span{display:none}
-  body:has(main:not([hidden]) #library:not([hidden])) header .brand img{width:37px}
-  body:has(main:not([hidden]) #library:not([hidden])) #pageTitle{
-    grid-area:1/2;display:block;text-align:left;font-size:clamp(1rem,5vw,1.35rem);line-height:1.15
+  body:has(>main:not([hidden])) header .brand span{display:none}
+  body:has(>main:not([hidden])) header .brand img{width:37px}
+  body:has(>main:not([hidden])) #pageTitle,
+  body:has(main:not([hidden]) #library:not([hidden]) #gallery>article) #pageTitle{
+    grid-area:1/2;display:block;text-align:left;font-size:clamp(1rem,5vw,1.35rem);line-height:1.15;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis
   }
-  body:has(main:not([hidden]) #library:not([hidden])) .actions{grid-area:1/3;gap:0}
+  body:has(>main:not([hidden])) .actions{grid-area:1/3;gap:0}
   main:has(#library:not([hidden])){margin-top:0}
   #library:not([hidden])~footer,#library>.row,#library .librarySpace,#refresh span,
   #dropZone small,#dropZone svg,#dropTitle{display:none}
@@ -217,7 +220,12 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
     position:fixed;right:5vw;bottom:calc(18px + env(safe-area-inset-bottom));z-index:1;
     width:58px;height:58px;padding:0;margin:0;border-radius:50%;box-shadow:0 3px 16px #07152666
   }
-  #library:has(#panel:not([hidden])) #dropZone::before{content:'+';font:400 36px/1 system-ui}
+  #library:has(#panel:not([hidden])) #dropZone::before,
+  #library:has(#panel:not([hidden])) #dropZone::after{
+    content:'';position:absolute;inset:0;margin:auto;width:26px;height:3px;
+    border-radius:2px;background:currentColor;pointer-events:none
+  }
+  #library:has(#panel:not([hidden])) #dropZone::after{transform:rotate(90deg)}
   #library #gallery{
     grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;
     padding:0 0 calc(92px + env(safe-area-inset-bottom));scrollbar-width:none
