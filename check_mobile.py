@@ -149,10 +149,13 @@ with sync_playwright() as pw:
             const box=$('groupDialog')
             if(!box.open || box.scrollWidth>box.clientWidth+1 || !$('groupPreview').naturalWidth ||
                $('groupChange').title!=='Bild ändern' || $('groupRemove').hidden) throw Error('group artwork')
-            const confirm=window.confirm
+            const originalConfirm=window.confirm
+            window.confirm=()=>false
+            $('groupRemove').click()
+            if(calls.length!==2 || $('groupPreview').hidden) throw Error('cancel removal')
             window.confirm=()=>true
             $('groupRemove').click()
-            window.confirm=confirm
+            window.confirm=originalConfirm
             await groupSession.chain
             if(!calls[2][1].removeLogo || !$('groupPreview').hidden || $('groupPickLabel').hidden) throw Error('remove artwork')
             $('cancelGroup').click()
