@@ -6,7 +6,7 @@ function revealPlayer(){
   const cover=splash
   splash=null
   cover.classList.add('done')
-  setTimeout(()=>cover.remove(),1000)
+  setTimeout(()=>cover.remove(),1300)
 }
 const stage = document.querySelector('main')
 const screenBox=document.querySelector('#screen')
@@ -326,6 +326,12 @@ async function loop() {
   if(splash && !bootDecoded){
     bootDecoded=true
     await Promise.race([splash.querySelector('img').decode().catch(()=>{}),new Promise(r=>setTimeout(r,2500))])
+    // The local /state request releases the Wayland cover. Allow a paint
+    // before signalling, even on a slow GPU. Bound waits for occluded tabs.
+    await Promise.race([
+      new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
+      new Promise(resolve=>setTimeout(resolve,1500))
+    ])
   }
   try { await tick() } catch (error) { console.warn(error) }
   setTimeout(loop,400)

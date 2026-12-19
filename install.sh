@@ -96,6 +96,7 @@ if ! grep -qs 'frame-kiosk.service' "$autostart"; then
 (systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR; systemctl --user daemon-reload; systemctl --user restart frame-kiosk.service) &
 EOF
 fi
+runuser -u "$desktop" -- python3 "$release/deploy/start_profile.py"
 curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/health
 echo
 echo 'Ohne Standort-WLAN nach rund 60 Sekunden mit Bilderrahmen-Setup verbinden.'

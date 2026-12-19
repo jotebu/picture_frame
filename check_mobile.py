@@ -102,4 +102,25 @@ with sync_playwright() as pw:
                         return ok
                     }""", section), (width, section)
             page.close()
+        # The local splash must stay up while the server is unavailable.
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
+        def player(route):
+            name = route.request.url.rsplit("/", 1)[-1]
+            if name == "state":
+                route.fulfill(status=503, body="waiting")
+            elif name in ("show.html", "boot.png", "logo.css", "show.js"):
+                route.fulfill(path=web / name)
+            else:
+                route.abort()
+        page.route("**/*", player)
+        with page.expect_request("**/state"):
+            page.goto("http://frame.test/show.html")
+        assert page.locator("#boot").is_visible()
+        assert page.locator("#boot img").evaluate("img => img.naturalWidth > 0")
+        assert page.evaluate("getComputedStyle(document.elementFromPoint(10,10)).cursor") == "none"
+        page.route("**/state", lambda route: route.fulfill(json={
+            "settings": {"rotation": 0, "order": []}, "images": {}, "videos": {}, "version": "test"
+        }))
+        page.locator("#boot").wait_for(state="detached", timeout=10000)
+        page.close()
         browser.close()

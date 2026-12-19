@@ -1,10 +1,19 @@
 """Bridge the Wayland session startup until the local player has its artwork."""
 import time
 import threading
-import urllib.request
+import os
+import fcntl
 from pathlib import Path
 
 started = time.monotonic()
+
+# The labwc autostart and the service fallback can race. Only draw once.
+if __name__ == "__main__":
+    lock = open(Path(os.environ["XDG_RUNTIME_DIR"]) / "frame-cover.lock", "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(0)
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -19,11 +28,12 @@ def close():
 
 
 def watch():
+    import urllib.request
     while time.monotonic() - started < 60:
         try:
             with urllib.request.urlopen("http://127.0.0.1:8080/boot-status", timeout=1) as r:
                 if float(r.read(64)) >= started:
-                    GLib.timeout_add(450, close)
+                    GLib.timeout_add(180, close)
                     return
         except (OSError, ValueError):
             pass
@@ -55,6 +65,8 @@ if __name__ == "__main__":
     win.connect("draw", paint)
     win.realize()
     win.get_window().set_cursor(Gdk.Cursor.new_for_display(win.get_display(), Gdk.CursorType.BLANK_CURSOR))
+    win.connect("map-event", lambda w, e: w.get_window().set_cursor(
+        Gdk.Cursor.new_for_display(w.get_display(), Gdk.CursorType.BLANK_CURSOR)))
     win.show_all()
     GLib.timeout_add_seconds(60, close)
     threading.Thread(target=watch, daemon=True).start()

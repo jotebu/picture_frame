@@ -15,6 +15,31 @@ from PIL import Image
 import app
 
 
+class StartupTests(unittest.TestCase):
+    def test_start_profile(self):
+        from deploy.start_profile import configure, START, THEME
+        for existing in (None, "XKB_DEFAULT_LAYOUT=de\nXCURSOR_THEME=Adwaita"):
+            with tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                folder = home / ".config/labwc"
+                folder.mkdir(parents=True)
+                auto, env = folder / "autostart", folder / "environment"
+                script = "#!/bin/sh\nsystemctl --user restart frame-kiosk.service &\n"
+                auto.write_text(script)
+                if existing:
+                    env.write_text(existing)
+                configure(home)
+                configure(home)
+                self.assertEqual(auto.read_text().count(START), 1)
+                self.assertLess(auto.read_text().index(START), auto.read_text().index("systemctl"))
+                self.assertEqual(env.read_text().count(THEME), 1)
+                cursor = (home / ".icons/picture-frame-blank/cursors/left_ptr").read_bytes()
+                self.assertEqual((cursor[:4], len(cursor), cursor[-4:]), (b"Xcur", 68, bytes(4)))
+                configure(home, restore=True)
+                self.assertEqual(auto.read_text(), script)
+                self.assertEqual(env.read_text() if env.exists() else None, existing)
+
+
 class FrameTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
