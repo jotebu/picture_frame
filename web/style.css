@@ -352,3 +352,9 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 #groupRemove{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--action)}
 .groupRow.noLogo strong{grid-column:1/3}
 @media(max-width:520px){.groupRow.noLogo strong{grid-column:1/-1}}
+
+#loginMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-top:16px;background:var(--field);border-radius:14px}
+#loginMode button{margin:0;border:0;background:transparent;color:var(--muted)}
+#loginMode button[aria-pressed=true]{background:var(--action);color:var(--inverse)}
+#programForm{border-top:1px solid var(--edge);margin-top:22px;padding-top:18px}
+#programForm h2{font-size:1.28rem}

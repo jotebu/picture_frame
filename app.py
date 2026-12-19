@@ -1,6 +1,7 @@
 """picture_frame – single-worker LAN service."""
 from functools import lru_cache
 import base64
+import ipaddress
 import hashlib
 import unicodedata
 import hmac
@@ -93,7 +94,7 @@ def accounts():
 
 
 def account(data, role):
-    if role != "group" and not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{1,31}", data.username):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{1,31}", data.username):
         raise HTTPException(400, "Benutzername mit 2 bis 32 Zeichen, a–z, 0–9, Punkt, Bindestrich oder Unterstrich")
     if not 12 <= len(data.password) <= 100:
         raise HTTPException(400, "Passwort mit 12 bis 100 Zeichen erforderlich")
@@ -105,13 +106,61 @@ def digest(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1).hex()
 
 
+def local_group_access(request: Request):
+    # Uvicorn runs with --no-proxy-headers. Only the socket endpoints count.
+    if not request.client or not request.scope.get("server"):
+        return False
+    try:
+        peer = ipaddress.IPv4Address(request.client.host)
+        local = ipaddress.IPv4Address(request.scope["server"][0])
+        if (peer.is_loopback or peer.is_unspecified or peer.is_multicast or peer == local
+                or local.is_loopback or str(local) == "192.168.4.1"):
+            return False
+        host = request.headers.get("host", "").split(":")[0].lower().rstrip(".")
+        name = socket.gethostname().lower()
+        if host not in (str(local), name, name + ".local"):
+            return False
+        links = json.loads(subprocess.check_output(
+            ["ip", "-j", "-4", "address", "show", "up"], text=True, timeout=2))
+        for link in links:
+            if link["ifname"] not in ("eth0", "wlan0") or "LOWER_UP" not in link.get("flags", []):
+                continue
+            for addr in link["addr_info"]:
+                if addr.get("local") != str(local) or addr.get("family") != "inet":
+                    continue
+                network = ipaddress.IPv4Network((str(local), addr["prefixlen"]), strict=False)
+                if (network.prefixlen and peer in network and
+                        peer not in (network.network_address, network.broadcast_address)):
+                    return True
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def migrate_group_accounts():
+    with lock:
+        users = accounts()
+        changed = False
+        for name, rec in users.items():
+            if rec["role"] == "group":
+                for field in ("salt", "hash", "devices"):
+                    if field in rec:
+                        del rec[field]
+                        changed = True
+                revoke_sessions(name)
+        if changed:
+            save(AUTH, users)
+
+
 def member(request: Request):
     key = request.headers.get("x-frame", "")
     with lock:
         expires, user, role = sessions.get(key, (0, "", ""))
         if expires <= time.monotonic():
             raise HTTPException(401, "Bitte anmelden")
-        return {"username": user, "role": role}
+    if role == "group" and not local_group_access(request):
+        raise HTTPException(401, "Gruppenzugang nur im lokalen Netzwerk")
+    return {"username": user, "role": role}
 
 
 def admin(request: Request):
@@ -293,6 +342,7 @@ def convert_loop():
 
 @app.on_event("startup")
 def start():
+    migrate_group_accounts()
     CACHE.mkdir(exist_ok=True)
     directory("event")
     directory("notices")
@@ -450,8 +500,8 @@ class Login(BaseModel):
 
 
 @app.get("/setup")
-def setup():
-    return {"required": not AUTH.exists()}
+def setup(request: Request):
+    return {"required": not AUTH.exists(), "groups": AUTH.exists() and local_group_access(request)}
 
 
 @app.post("/setup")
@@ -522,8 +572,12 @@ def verify_device(auth, data):
 last_failure = 0.0
 
 
+class SignIn(Login):
+    password: str = ""
+
+
 @app.post("/login")
-def login(data: Login, request: Request):
+def login(data: SignIn, request: Request):
     global last_failure
     if request.headers.get("x-frame") != "login":
         raise HTTPException(403)
@@ -533,7 +587,11 @@ def login(data: Login, request: Request):
             raise HTTPException(429, "Bitte kurz warten")
         users = accounts()
         auth = users.get(data.username)
-        if data.device:
+        if auth and auth["role"] == "group":
+            if data.device or data.public_key or data.password or not local_group_access(request):
+                last_failure = now
+                raise HTTPException(401, "Benutzername oder Passwort falsch")
+        elif data.device:
             if not auth or not verify_device(auth, data):
                 raise HTTPException(401, "Gerät erneut anmelden")
         elif not auth or len(data.password) > 100 or not hmac.compare_digest(
@@ -1027,9 +1085,14 @@ def settings(data: Settings, folder: str = "", section: str = ""):
     for name in data.order:
         target(name)
     with lock:
-        if section == "display" or section == "order":
+        if section in ("display", "display_all", "order"):
             current = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
-            if section == "display":
+            if section == "display_all":
+                if position(data.event_position, logo_info()) != data.event_position:
+                    raise HTTPException(409, "Diese Ecke ist für das Hauptlogo belegt")
+                data.event_name = data.event_name.strip()
+                data.order = current.order
+            elif section == "display":
                 data.order = current.order
                 for key in ("event_name", "event_position", "announcement_seconds"):
                     setattr(data, key, getattr(current, key))
@@ -1051,6 +1114,8 @@ def change_password(data: PasswordChange, request: Request):
         username = member(request)["username"]
         users = accounts()
         record = users[username]
+        if record["role"] == "group":
+            raise HTTPException(403, "Gruppen verwenden kein Passwort")
         now = time.monotonic()
         if now < password_attempts.get(username, 0):
             raise HTTPException(429, "Bitte kurz warten und erneut versuchen")
@@ -1195,9 +1260,6 @@ def edit_group(request, folder, corner, payload):
             raise ValueError()
         data = json.loads(head)
         name = unicodedata.normalize("NFC", data["name"].strip())
-        password = data["password"]
-        if not isinstance(password, str):
-            raise ValueError()
     except (ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(400, "Gruppendaten ungültig")
     if (not re.fullmatch(r"[^\W_][\w .-]{0,39}", name) or name.endswith(".")
@@ -1220,16 +1282,12 @@ def edit_group(request, folder, corner, payload):
             raise HTTPException(409, "Name bereits vergeben")
         if new:
             folder = secrets.token_hex(12)
-        record = {} if new else dict(users[old])
+        record = {"role": "group"} if new else dict(users[old])
         remove_logo = data.get("removeLogo") is True
         if remove_logo and logo:
             raise HTTPException(400, "Logo entweder ersetzen oder entfernen")
         if (logo or (record.get("logo") and not remove_logo)) and position(corner, logo_info()) != corner:
             raise HTTPException(409, "Diese Ecke ist für das Hauptlogo belegt")
-        if new or password:
-            record.update(account(Login(username=name,password=password), "group"))
-        if password or name != old:
-            record.pop("devices", None)
         root = DATA / "ordner"
         if root.is_symlink():
             raise HTTPException(403)
@@ -1264,7 +1322,7 @@ def edit_group(request, folder, corner, payload):
             elif name != old:
                 dest.rename(before)
             raise
-        if old and (password or name != old):
+        if old and name != old:
             revoke_sessions(old)
         if (logo or remove_logo) and old_logo:
             (dest / (".logo-" + old_logo + ".png")).unlink(missing_ok=True)

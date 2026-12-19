@@ -174,7 +174,7 @@ class FrameTests(unittest.TestCase):
         Image.new("RGB",(32,32),"orange").save(buf,"PNG")
         png = buf.getvalue()
         def edit(key, logo=b"", remove=False):
-            body = dict(name="Ohne Logo", password="group-test-password" if key=="new" else "", removeLogo=remove)
+            body = dict(name="Ohne Logo", removeLogo=remove)
             corner = app.position("tl", app.logo_info())
             result = self.client.put("/logo?folder="+key+"&corner="+corner, headers=self.auth,
                                      content=app.json.dumps(body).encode()+b"\n"+logo)
@@ -201,12 +201,49 @@ class FrameTests(unittest.TestCase):
         finally:
             self.client.delete(url,headers=self.auth).raise_for_status()
 
-    def test_z_group_access(self):
+    def test_combined_display_settings(self):
+        with patch.object(app, "CONFIG", app.DATA / "combined-test.json"):
+            app.save(app.CONFIG, {"order":["first.jpg","second.jpg"]})
+            values = dict(seconds=12, event_name="Sommerfest", event_position="bc",
+                          announcement_seconds=30, order=["event.jpg"])
+            self.client.put("/settings?section=display_all", headers=self.auth, json=values).raise_for_status()
+            stored = app.json.loads(app.CONFIG.read_text())
+            self.assertEqual(stored["order"],["first.jpg","second.jpg"])
+            for field in ("seconds","event_name","event_position","announcement_seconds"):
+                self.assertEqual(values[field],stored[field])
+
+    def test_local_group_network(self):
+        def allowed(peer, local="192.168.39.121", host="bilderrahmen.local"):
+            req = SimpleNamespace(client=SimpleNamespace(host=peer), scope={"server":(local,8080)},
+                                  headers={"host":host,"x-forwarded-for":"192.168.39.12"})
+            return app.local_group_access(req)
+        addr = dict(family="inet", local="192.168.39.121", prefixlen=25)
+        link = dict(ifname="wlan0",flags=["LOWER_UP"],addr_info=[addr])
+        with patch.object(app.socket,"gethostname",return_value="bilderrahmen"), \
+                patch.object(app.subprocess,"check_output",side_effect=lambda *a,**kw: app.json.dumps([link])):
+            self.assertTrue(allowed("192.168.39.12"))
+            self.assertFalse(allowed("192.168.39.130"))
+            self.assertFalse(allowed("192.168.38.12"))
+            self.assertFalse(allowed("127.0.0.1","127.0.0.1","frame-remote.invalid"))
+            self.assertFalse(allowed("192.168.39.12",host="frame-remote.invalid"))
+            self.assertFalse(allowed("192.168.39.12",local="192.168.39.99"))
+            link["ifname"]="eth0"
+            self.assertTrue(allowed("192.168.39.22",host="192.168.39.121:8080"))
+            link["ifname"]="tun0"
+            self.assertFalse(allowed("192.168.39.22"))
+            link["ifname"]="wlan0"
+            addr.update(local="192.168.4.1",prefixlen=24)
+            self.assertFalse(allowed("192.168.4.2","192.168.4.1","192.168.4.1"))
+        with patch.object(app.subprocess,"check_output",side_effect=OSError):
+            self.assertFalse(allowed("192.168.39.22"))
+
+    @patch.object(app,"local_group_access",return_value=True)
+    def test_z_group_access(self, local):
         buf = io.BytesIO()
         Image.new("RGB",(32,32),"orange").save(buf,"PNG")
         png = buf.getvalue()
         def create(name, corner="tl"):
-            payload = app.json.dumps(dict(name=name,password="test-group-secret")).encode()+b"\n"+png
+            payload = app.json.dumps(dict(name=name)).encode()+b"\n"+png
             return self.client.put("/logo?folder=new&corner="+corner,headers=self.auth,content=payload)
         self.client.put("/logo?corner=tr",headers=self.auth,content=png).raise_for_status()
         self.assertEqual(create("Test","tr").status_code,409)
@@ -214,9 +251,27 @@ class FrameTests(unittest.TestCase):
         ids = [create(name).json()["folder"] for name in ("Bären 1","Rot","Gelb","Blau","Grün","Rosa")]
         self.assertEqual(create("Siebte").status_code,409)
         self.assertTrue((app.DATA/"ordner"/"Bären 1").is_dir())
-        login = self.client.post("/login",headers={"x-frame":"login"},
-                                 json=dict(username="Bären 1",password="test-group-secret"))
+        users = app.accounts()
+        self.assertNotIn("hash",users["Bären 1"])
+        users["Bären 1"].update(hash="legacy",salt="legacy",devices={"legacy":{}})
+        app.save(app.AUTH, users)
+        app.migrate_group_accounts()
+        self.assertFalse(set(app.accounts()["Bären 1"]) & {"hash","salt","devices"})
+        self.assertIn("hash",app.accounts()["andy"])
+        def signin(name):
+            return self.client.post("/login",headers={"x-frame":"login"},json=dict(username=name))
+        with patch.object(app,"last_failure",0):
+            self.assertEqual(signin("andy").status_code,401)
+        login = signin("Bären 1")
+        login.raise_for_status()
         group = {"x-frame":login.json()["token"]}
+        self.assertEqual(self.client.post("/me/password",headers=group,
+            json=dict(current="",password="test-account-change",repeat="test-account-change")).status_code,403)
+        local.return_value=False
+        with patch.object(app,"last_failure",0):
+            self.assertEqual(signin("Bären 1").status_code,401)
+        self.assertEqual(self.client.get("/me",headers=group).status_code,401)
+        local.return_value=True
         self.assertEqual(self.client.get("/me",headers=group).json()["folder"],ids[0])
         own = "?folder="+ids[0]
         self.client.put("/image/test.png"+own,headers=group,content=png).raise_for_status()

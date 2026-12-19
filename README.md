@@ -1,8 +1,8 @@
-# picture_frame · 1.6.1
+# picture_frame · 1.6.2
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
-## Upgrade auf 1.6.0
+## Upgrade von Versionen vor 1.6.0
 
 Auf einem bereits eingerichteten Bilderrahmen einmal vor dem Dashboard-Update ausführen. Die Neuinstallation bringt die Pakete mit.
 
@@ -15,15 +15,21 @@ Danach **Einstellungen → Gerät → GitHub-Update starten**. Die Caddy-Konfigu
 
 ### Anmeldung merken
 
-Die HTTPS-Web-App bietet **30 Tage angemeldet bleiben**. Auf dem eigenen Gerät aktiviert lassen, auf gemeinsam genutzten Geräten abwählen. Die App hinterlegt einen nicht exportierbaren privaten Geräteschlüssel in IndexedDB. Der Pi speichert den öffentlichen Schlüssel und das Ablaufdatum beim Konto. Die normale Sitzung läuft bis zu zwölf Stunden. Beim erneuten Öffnen wird bei Bedarf eine neue Sitzung per signierter Einmalabfrage eingerichtet. Pro Konto sind bis zu zwölf Geräte hinterlegt. Bei Abmeldung wird das Gerät entfernt, beim Passwort- oder Rollenwechsel werden alle Geräte des Kontos abgemeldet. Nach Verlust eines Geräts sofort das Kennwort ändern. Lokaler HTTP-Zugriff unterstützt nur die bisherige Sitzung.
+Für Admins und normale User bietet die HTTPS-Web-App **30 Tage angemeldet bleiben**. Auf dem eigenen Gerät aktiviert lassen, auf gemeinsam genutzten Geräten abwählen. Die App hinterlegt einen nicht exportierbaren privaten Geräteschlüssel in IndexedDB. Der Pi speichert den öffentlichen Schlüssel und das Ablaufdatum beim Konto. Die normale Sitzung läuft bis zu zwölf Stunden. Beim erneuten Öffnen wird bei Bedarf eine neue Sitzung per signierter Einmalabfrage eingerichtet. Pro Konto sind bis zu zwölf Geräte hinterlegt. Bei Abmeldung wird das Gerät entfernt, beim Passwort- oder Rollenwechsel werden alle Geräte des Kontos abgemeldet. Nach Verlust eines Geräts sofort das Kennwort ändern. Lokaler HTTP-Zugriff unterstützt nur die bisherige Sitzung.
+
+### Gruppenzugang vor Ort
+
+Im Browser die lokale IPv4-Adresse oder den Gerätenamen (z. B. `http://bilderrahmen.local`) öffnen, **Gruppe** wählen und den Gruppennamen eingeben. Alle Personen im selben Netz mit Kenntnis des Namens können die Medien dieser Gruppe ansehen, hinzufügen und löschen. Für den Einsatz ein vertrauenswürdiges Netz ohne fremde Teilnehmer verwenden. Keine Portweiterleitung oder vorgeschaltete Proxys mit lokaler Quelladresse einrichten.
+
+Der Dienst prüft beim Login und jeder authentifizierten Gruppenanfrage die direkte IPv4-Verbindung und die aktuelle Netzmaske der angesprochenen LAN- oder WLAN-Schnittstelle. Der WSS-Zugang, der Setup-Hotspot und andere Subnetze sind ausgeschlossen. Die öffentliche HTTPS-Web-App bleibt den anderen Konten vorbehalten. Mit 1.6.2 entfernt der Dienst alte Kennworthashes und registrierte Geräte der Gruppen beim Start. Gruppennamen, Logos und Medien bleiben bestehen.
 
 ### Ordner
 
 - **Allgemein** enthält die bisherigen Medien. Bestehende Upload-Konten laden nur hier hoch.
-- **Einstellungen → Ordner → + Gruppe** legt bis zu sechs Gruppen an. Gruppenname und Login sind identisch (1–40 Zeichen, auch Umlaute und Leerzeichen). Ein Passwort mit 12–100 Zeichen vergeben. Das Gruppenlogo (PNG, JPEG oder WebP) ist optional. Ohne Gruppenlogo bleibt nur das vorhandene Hauptlogo sichtbar. **Bearbeiten** erlaubt Umbenennen, Logo- und Positionswechsel sowie ein neues Kennwort. Leere Datei- und Passwortfelder behalten die bisherigen Werte. Zum Entfernen **Gruppenlogo entfernen** auswählen und speichern. Das Löschen entfernt Konto und Gruppe aus der Wiedergabe. Die Dateien bleiben im geschützten Verzeichnis `/var/lib/picture-frame/archiv` und belegen weiter Speicherplatz.
+- **Einstellungen → Gruppen → + Gruppe** legt bis zu sechs Gruppen an. Gruppenname und Login sind identisch (1–40 Zeichen, auch Umlaute und Leerzeichen). Gruppen verwenden kein Passwort. Das Gruppenlogo (PNG, JPEG oder WebP) ist optional. Ohne Gruppenlogo bleibt nur das vorhandene Hauptlogo sichtbar. **Bearbeiten** erlaubt Umbenennen sowie Logo- und Positionswechsel. Ohne neue Datei bleibt das bisherige Logo erhalten. Zum Entfernen **Gruppenlogo entfernen** auswählen und speichern. Das Löschen entfernt Konto und Gruppe aus der Wiedergabe. Die Dateien bleiben im geschützten Verzeichnis `/var/lib/picture-frame/archiv` und belegen weiter Speicherplatz.
 - **Mediathek** bietet Admins die Ordnerauswahl. Ein Gruppenkonto sieht nur den eigenen Ordner und darf dort hochladen und löschen. Für eine gleichnamige Datei zuerst die alte löschen. Admins können die Reihenfolge am Desktop ändern.
-- **Event** wird einmal pro Durchlauf als zusammenhängende Folge an einer zufälligen Stelle eingefügt. Die Reihenfolge entspricht der Mediathek (neue Einträge nach Dateiname). Eventname und Position unter **Ordner** speichern. Ein leerer Titel blendet den Text aus.
-- **Ankündigungen** nimmt auch unverschlüsselte PDFs bis 40 MiB und 50 Seiten an. Jede PDF-Seite wird beim Upload lokal in ein Bild umgewandelt und in Seitenfolge vollständig angezeigt. Die Vorschau zeigt Seite 1. Anzeigedauer pro Foto oder PDF-Seite separat von 1 bis 86400 Sekunden, voreingestellt 20. Videos spielen wie in den anderen Ordnern bis zum Ende.
+- **Event** wird einmal pro Durchlauf als zusammenhängende Folge an einer zufälligen Stelle eingefügt. Die Reihenfolge entspricht der Mediathek (neue Einträge nach Dateiname). Eventname und Position unter **Einstellungen → Anzeige** speichern. Ein leerer Titel blendet den Text aus.
+- **Ankündigungen** nimmt auch unverschlüsselte PDFs bis 40 MiB und 50 Seiten an. Jede PDF-Seite wird beim Upload lokal in ein Bild umgewandelt und in Seitenfolge vollständig angezeigt. Die Vorschau zeigt Seite 1. Anzeigedauer unter **Einstellungen → Anzeige** pro Foto oder PDF-Seite separat von 1 bis 86400 Sekunden, voreingestellt 20. Videos spielen wie in den anderen Ordnern bis zum Ende.
 - Die Diashow streut Gruppenmedien einzeln und Ankündigungen dokumentweise zufällig ein. Die Reihenfolge der allgemeinen Medien bleibt bei ausgeschalteter Zufallswiedergabe erhalten. Das Hauptlogo bleibt sichtbar. Seine Ecke ist bei den Gruppen- und Eventpositionen ausgeblendet. Bei nachträglichen Konflikten wechselt die Zusatzanzeige automatisch auf die gegenüberliegende Seite.
 
 Die neuen Ordner liegen unter `/var/lib/picture-frame/ordner`, die bisherigen Dateien bleiben unter `/var/lib/picture-frame/bilder`. PDFs über die Mediathek hochladen. Bei Sicherungen das gesamte Datenverzeichnis einschließlich `pdf-seiten` und `users.json` schützen und gemeinsam sichern.
@@ -176,7 +182,8 @@ Die Vorschau zeigt die gewählte Position im Quer- oder Hochformat. **Logo speic
 | Löschen und Vorschau | Alle Ordner | Nein | Eigene Gruppe |
 | Sortieren und Anzeige konfigurieren | Ja | Nein | Nein |
 | Konten und Gruppen verwalten | Ja | Nein | Nein |
-| Eigenes Passwort und Darstellung ändern | Ja | Ja | Ja |
+| Eigenes Passwort ändern | Ja | Ja | Entfällt |
+| Darstellung ändern | Ja | Ja | Ja |
 | Neustart, Gerätename, Lüfterprofil, Update | Ja | Nein | Nein |
 
 Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wählen oder in der Kontoliste ändern. User ist vorausgewählt und entspricht dem bisherigen Upload-Konto. Die bisherigen Kennwörter bleiben beim Rollenwechsel erhalten. Admins können weitere Admins anlegen. Das bei der Einrichtung angelegte Hauptkonto ist immer Admin. Es wird in der Benutzerverwaltung weder aufgelistet noch zur Änderung oder Löschung freigegeben. Bei alten Installationen ohne Markierung übernimmt das erste noch vorhandene Admin-Konto in der gespeicherten Reihenfolge diese Funktion. Ein zusätzliches Konto kann sich nicht selbst löschen. Nur Admins dürfen Rollen zuweisen. Änderungen der Rolle und Löschungen beenden laufende Sitzungen des betroffenen Kontos. Medien bleiben erhalten. Neue Dateien erscheinen ohne Freigabeschritt auf dem TV. Nur vertrauenswürdige Personen einladen. Sitzungen enden spätestens nach zwölf Stunden oder bei Neustart des Servers.

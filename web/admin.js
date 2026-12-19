@@ -30,7 +30,7 @@ function deviceStore(action,record){
 const asBase64=buffer=>btoa(String.fromCharCode(...new Uint8Array(buffer)))
 async function signIn(credentials){
   let pair
-  if(canRemember && $('remember').checked){
+  if(canRemember && !groupLogin && $('remember').checked){
     pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify'])
     credentials.public_key=asBase64(await crypto.subtle.exportKey('raw',pair.publicKey))
   }
@@ -115,6 +115,7 @@ function exit() {
   $('profiles').replaceChildren()
   $('newuser').reset()
   sessionStorage.removeItem('token')
+  if(groupLogin) chooseLogin(false)
   $('login').hidden=false
   document.querySelector('main').hidden=$('logout').hidden=true
 }
@@ -398,9 +399,7 @@ function editGroup(key){
   editing=key
   const group=model.folders[key]
   $('groupName').value=group?.name||''
-  $('groupPassword').required=!group
   groupLogoControls()
-  $('groupPassword').placeholder=group?'Unverändert':'Mindestens 12 Zeichen'
   positions($('groupPosition'),group?.corner)
   $('groupEdit').hidden=false
   $('groupName').focus()
@@ -408,7 +407,7 @@ function editGroup(key){
 $('addGroup').onclick=()=>editGroup('new')
 $('cancelGroup').onclick=cancelGroup
 $('groupEdit').onsubmit=run(async()=>{
-  const header={name:$('groupName').value.trim(),password:$('groupPassword').value,removeLogo:$('groupRemove').checked}
+  const header={name:$('groupName').value.trim(),removeLogo:$('groupRemove').checked}
   const logo=header.removeLogo?null:$('groupLogo').files[0]
   const payload=new File([JSON.stringify(header)+'\n',logo||''],'group.bin',{type:'application/octet-stream'})
   if(payload.size>8*1024*1024) throw Error('Logo zu groß (maximal 8 MiB inkl. Gruppendaten)')
@@ -422,12 +421,6 @@ function programFields(){
   positions($('eventPosition'),model.settings.event_position,true)
   $('noticeSeconds').value=model.settings.announcement_seconds
 }
-$('programForm').onsubmit=run(async()=>{
-  await api('/settings?section=program','PUT',{event_name:$('eventTitle').value.trim(),
-    event_position:$('eventPosition').value,announcement_seconds:Number($('noticeSeconds').value)})
-  await refresh()
-  notice('Einstellungen gespeichert')
-})
 function renderFolders(data){
   const hash=JSON.stringify([data.folders,data.logo?.corner])
   if(hash!==folderHash){
@@ -490,6 +483,7 @@ async function refresh(full=false) {
   role=identity.role
   $('device').textContent='v'+identity.version+' / by Andy Zwoyczyk'
   bar('library',identity.storage)
+  $('openPassword').hidden=role==='group'
   $('identity').textContent=identity.username
   $('account').hidden=false
   $('panel').hidden=role==='upload'
@@ -587,7 +581,8 @@ async function refresh(full=false) {
   $('gallery').scrollTop=scrollTop
 }
 $('login').onsubmit=run(async()=>{
-  const credentials={username:$('username').value.trim().normalize('NFC'),password:$('pass').value}
+  const credentials={username:$('username').value.trim().normalize('NFC')}
+  if(!groupLogin) credentials.password=$('pass').value
   if (!$('first').hidden) {
     await api('/setup','POST',{...credentials,code:$('code').value})
     $('code').value=''
@@ -667,7 +662,10 @@ $('settings').onsubmit=run(async()=>{
     const value=$(key).value
     cfg[key]=typeof cfg[key]==='number'?Number(value):typeof cfg[key]==='boolean'?value==='true':value
   }
-  await api('/settings?section=display','PUT',cfg)
+  cfg.event_name=$('eventTitle').value.trim()
+  cfg.event_position=$('eventPosition').value
+  cfg.announcement_seconds=Number($('noticeSeconds').value)
+  await api('/settings?section=display_all','PUT',cfg)
   await refresh()
   notice('Anzeige gespeichert')
 })
@@ -702,6 +700,21 @@ for (const b of document.querySelectorAll('[data-action]')) b.onclick=run(async(
   notice('Aktion ausgeführt')
   if(action==='hostname') await refresh()
 })
+let groupLogin=false
+function chooseLogin(group){
+  groupLogin=group && !$('loginMode').hidden
+  $('groupMode').setAttribute('aria-pressed',String(groupLogin))
+  $('regularMode').setAttribute('aria-pressed',String(!groupLogin))
+  $('loginLabel').textContent=groupLogin?'Gruppenname':'Benutzername'
+  $('username').value=''
+  $('username').autocomplete=groupLogin?'off':'username'
+  $('pass').value=''
+  $('pass').required=!groupLogin
+  $('loginPassword').hidden=$('pass').disabled=groupLogin
+  $('rememberRow').hidden=groupLogin || !canRemember
+}
+$('regularMode').onclick=()=>chooseLogin(false)
+$('groupMode').onclick=()=>chooseLogin(true)
 function showSetup(required) {
   $('first').hidden=!required
   $('code').required=required
@@ -717,7 +730,9 @@ $('newuser').onsubmit=run(async()=>{
   notice('Benutzer angelegt')
 })
 run(async()=>{
-  showSetup((await api('/setup')).required)
+  const setup=await api('/setup')
+  $('loginMode').hidden=setup.required || !setup.groups
+  showSetup(setup.required)
   if(token || await restore()) await refresh(true)
 })().finally(()=>document.documentElement.classList.add('appReady'))
 setInterval(()=>{if(!updating && token && role && !document.hidden) refresh().catch(()=>{})},7000)
@@ -824,7 +839,7 @@ $('remoteForm').onsubmit=run(async()=>{
   }
 })
 
-const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',collections:'Ordner',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
+const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',collections:'Gruppen',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
 function showPage(){
   if(!role) return
   const hash=location.hash.slice(1)
@@ -848,8 +863,8 @@ function showPage(){
     if(model?.remote)renderRemote(model.remote)
   }
   if(page==='system') refreshDevice()
-  if(page==='collections') programFields()
-  else cancelGroup()
+  if(page==='settings') programFields()
+  if(page!=='collections') cancelGroup()
   if(page==='branding') run(loadBrand)()
 }
 for(const b of document.querySelectorAll('[data-page]')) b.onclick=()=>{
