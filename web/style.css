@@ -26,7 +26,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   :where(html:not([data-touch])) .primary:hover{filter:brightness(1.08)}
 }
 
-.actions>button,summary{width:44px;height:44px;justify-content:center;padding:0;border:none;border-radius:50%}
+.actions>button,#account>summary{width:44px;height:44px;justify-content:center;padding:0;border:none;border-radius:50%}
 .actions>button{background:transparent}#account{position:relative}.menu{position:absolute;right:0;top:52px;padding:10px;width:min(250px,90vw);border:1px solid var(--edge);border-radius:16px;background:var(--field);box-shadow:0 12px 45px #06142655}
 .menu button{background:transparent;border:0;width:100%;justify-content:start}.menu strong{display:block;color:var(--muted);padding:10px 14px;overflow-wrap:anywhere}
 #logout{border-top:1px solid var(--edge);border-radius:0 0 8px 8px}
@@ -423,10 +423,11 @@ main:not([hidden]):has(#categories:not([hidden])){
 }
 
 #morePlayback summary{
+  width:100%;height:auto;overflow-wrap:normal;
   min-height:48px;display:flex;justify-content:space-between;padding:10px 14px;
   color:var(--ink);background:var(--tint);border-radius:12px;font-weight:600
 }
-#morePlayback summary::after{content:'';width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px}
+#morePlayback summary::after{flex-shrink:0;content:'';width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px}
 #morePlayback[open] summary::after{transform:rotate(225deg);margin-block:4px 0}
 header #pageTitle.groupTitle{
   display:flex!important;align-items:center;justify-content:center;gap:.32em;

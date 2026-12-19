@@ -20,10 +20,18 @@ def check(page, name, width):
     assert dimensions[0] == width and max(dimensions) <= width + 1, (name, width, dimensions)
 
 
+def check_playback_toggle(page, width):
+    assert page.locator("#morePlayback summary").evaluate("""el =>
+        Math.abs(el.offsetWidth - el.parentElement.clientWidth) <= 1 &&
+        el.scrollHeight <= el.clientHeight + 1 &&
+        el.scrollWidth <= el.clientWidth + 1
+    """), ("playback toggle", width)
+
+
 with sync_playwright() as pw:
     for engine in (pw.chromium, pw.webkit):
         browser = engine.launch()
-        for width in (320, 360, 375, 390, 430, 844, 1280):
+        for width in (320, 360, 375, 390, 430, 844, 986, 1280):
             page = browser.new_page(viewport={"width": width, "height": 390 if width == 844 else 844},
                                     is_mobile=True, has_touch=True)
             page.set_content(html)
@@ -66,7 +74,9 @@ with sync_playwright() as pw:
                         assert page.locator("#rotation").is_visible()
                         assert not page.locator("#fit").is_visible()
                         assert page.locator("#eventTitle").is_visible()
+                        check_playback_toggle(page, width)
                         page.locator("#morePlayback summary").click()
+                        check_playback_toggle(page, width)
                         assert page.locator("#fit").is_visible()
                         check(page, "playback expanded", width)
                     if section == "network":
