@@ -145,6 +145,41 @@ with sync_playwright() as pw:
             if(!$('logSummary').textContent.includes('Abweichungen')) throw Error('missing notice')
         }""")
         page.close()
+        auto = admin[admin.index("function backgroundControls()"):admin.index("$('openPassword').onclick=")]
+        fields = admin[admin.index("let folder="):admin.index("function renderFolders(")]
+        page = browser.new_page()
+        page.set_content(html)
+        page.evaluate("""async () => {
+            const $=id=>document.getElementById(id)
+            const role='admin',token='test',calls=[]
+            const model={settings:{event_background:'#000000',event_name:'Fest',event_position:'bc',
+              event_transparency:35,announcement_seconds:20,seconds:10,resolution:'auto',shuffle:false}}
+            const api=async(url,method,changes)=>{
+              calls.push(changes)
+              return changes
+            }
+            """ + fields + auto + """
+            programFields()
+            function change(id,value,type='change'){
+              $(id).value=value
+              $(id).dispatchEvent(new Event(type,{bubbles:true}))
+            }
+            change('eventColor','#126fa2')
+            change('eventTitle','Weih','input')
+            change('eventTitle','Weihnachten','input')
+            change('eventAlpha','64','input')
+            await new Promise(resolve=>setTimeout(resolve,500))
+            change('seconds','0','input')
+            change('resolution','fhd')
+            change('shuffle','true')
+            await flushDisplay()
+            programFields()
+            if(calls.length!==4 || $('eventColor').value!=='#126fa2' || $('eventAlpha').value!=='64' ||
+              $('eventTitle').value!=='Weihnachten' || model.settings.seconds!==10 ||
+              model.settings.resolution!=='fhd' || model.settings.shuffle!==true ||
+              $('settings').querySelector('button')) throw Error('display autosave '+JSON.stringify(calls))
+        }""")
+        page.close()
         bulk = admin[admin.index("const picks=new Map()"):admin.index("async function refresh(full")]
         render = admin[admin.index("  const order=data.settings.order\n"):admin.index("$('login').onsubmit")]
         button = admin[admin.index("function button("):admin.index("let userStamp")]
@@ -207,11 +242,11 @@ with sync_playwright() as pw:
         page.set_viewport_size({"width":1920,"height":1080})
         page.evaluate("""() => {
             const title=document.getElementById('extra')
-            for(const transparency of [35,0,100]){
-                overlay({folder:'event',text:'Sommerfest',corner:'tc',transparency})
+            for(const [background,rgb] of [[undefined,"0,0,0"],["#126fa2","18,111,162"]]) for(const transparency of [35,0,100]){
+                overlay({folder:'event',text:'Sommerfest',corner:'tc',transparency,background})
                 const style=getComputedStyle(title)
                 const expected=document.createElement('span')
-                expected.style.backgroundColor='rgba(0,0,0,'+(100-transparency)/100+')'
+                expected.style.backgroundColor='rgba('+rgb+','+(100-transparency)/100+')'
                 document.body.append(expected)
                 if(Math.abs(parseFloat(style.fontSize)-29.7)>.1 ||
                    style.backgroundColor!==getComputedStyle(expected).backgroundColor ||

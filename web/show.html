@@ -21,7 +21,7 @@ main{background:inherit}
 #boot.done{opacity:0;transition:opacity .85s ease-in-out .35s}
 .eventTitle{position:absolute;z-index:2;max-width:48cqw;padding:.55em .9em;box-sizing:border-box;
 font:600 min(1.6cqw,2.75cqh)/1.15 system-ui,sans-serif;overflow-wrap:anywhere;text-align:center;
-background:rgb(0 0 0 / var(--event-opacity,65%));color:white;border-radius:.5em;max-height:42cqh;overflow:hidden}
+background:rgb(var(--event-rgb,0 0 0) / var(--event-opacity,65%));color:white;border-radius:.5em;max-height:42cqh;overflow:hidden}
 .eventTitle[data-corner^="t"]{top:3%}.eventTitle[data-corner^="b"]{bottom:3%}
 .eventTitle[data-corner$="l"]{left:3%}.eventTitle[data-corner$="r"]{right:3%}
 .eventTitle[data-corner$="c"]{left:50%;transform:translateX(-50%)}

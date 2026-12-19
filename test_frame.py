@@ -229,13 +229,19 @@ class FrameTests(unittest.TestCase):
     def test_combined_display_settings(self):
         with patch.object(app, "CONFIG", app.DATA / "combined-test.json"):
             app.save(app.CONFIG, {"order":["first.jpg","second.jpg"]})
-            values = dict(seconds=12, event_name="Sommerfest", event_position="bc", event_transparency=73,
+            values = dict(seconds=12, event_name="Sommerfest", event_position="bc", event_transparency=73, event_background="#334455",
                           announcement_seconds=30, order=["event.jpg"])
             self.client.put("/settings?section=display_all", headers=self.auth, json=values).raise_for_status()
             stored = app.json.loads(app.CONFIG.read_text())
             self.assertEqual(stored["order"],["first.jpg","second.jpg"])
-            for field in ("seconds","event_name","event_position","event_transparency","announcement_seconds"):
+            for field in ("seconds","event_name","event_position","event_transparency","event_background","announcement_seconds"):
                 self.assertEqual(values[field],stored[field])
+            route = "/settings?section=display_fields"
+            for change in ({"event_background":"#1277aa"},{"event_transparency":0},{"seconds":7}):
+                self.assertEqual(self.client.put(route, headers=self.auth,json=change).json(),change)
+            self.assertEqual(self.client.put(route,headers=self.auth,json={"seconds":0}).status_code,400)
+            saved = app.json.loads(app.CONFIG.read_text())
+            self.assertEqual(saved,dict(stored,event_background="#1277aa",event_transparency=0,seconds=7))
 
     def test_local_group_network(self):
         def allowed(peer, local="192.168.39.121", host="bilderrahmen.local"):
@@ -619,7 +625,7 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(self.client.put("/settings", headers=self.auth, json=settings).status_code, 200)
         self.assertEqual(app.catalog()["settings"]["rotation"], 270)
         for data in ({"resolution": "4k"}, {"blur": 101}, {"dim": -1}, {"feather": 26},
-                     {"event_transparency": -1}, {"event_transparency": 101},
+                     {"event_background":"red"}, {"event_transparency": -1}, {"event_transparency": 101},
                      {"seconds": 0}, {"rotation": 10}, {"duration": 9000}, {"background": "red"}):
             self.assertGreaterEqual(self.client.put("/settings", headers=self.auth, json=data).status_code, 400)
 

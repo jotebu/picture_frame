@@ -150,6 +150,10 @@ async function verifyFolders(source){
   await tick()
   if(extra.textContent!=='Sommerfest'||extra.dataset.corner!=='bc'||!stage.lastChild.media.src.includes('one.jpg')) throw Error('event start')
   if(extra.style['--event-opacity']!=='65%') throw Error('default event opacity')
+  if(extra.style['--event-rgb']!=='0 0 0') throw Error('default event color')
+  items.e1.background='#336699'
+  await tick()
+  if(extra.style['--event-rgb']!=='51 102 153') throw Error('event color change')
   for(const transparency of [0,73,100]){
     items.e1.transparency=transparency
     await tick()

@@ -413,14 +413,11 @@ main:not([hidden]):has(#categories:not([hidden])){
   #categories:not([hidden])~.surface :is(.grid,.lineForm,.logo-layout){grid-template-columns:minmax(0,1fr)}
   #categories:not([hidden])~.surface button.primary:not(#addGroup),#enableAP{width:100%;justify-content:center}
   #branding .row button,#groupEdit .row button{flex:1 1 118px;justify-content:center}
-  #settings>button.primary{position:sticky;bottom:0;box-shadow:0 0 0 6px var(--panel)}
-  #categories:not([hidden])~#settings:not([hidden]){scroll-padding-bottom:84px}
 }
 @media(max-height:500px){
   body:has(>main:not([hidden]) #categories:not([hidden]))>header{padding-block:3px}
   #categories:not([hidden])~footer{display:none}
   #categories:not([hidden])+#mobileNav,#categories{margin-bottom:5px}
-  #settings>button.primary{position:static;box-shadow:none}
 }
 
 #morePlayback summary{

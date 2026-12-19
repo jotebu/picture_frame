@@ -106,6 +106,7 @@ function groupTitle(){
   }).catch(()=>{if(request===titleRequest) titleRevision=''})
 }
 function exit() {
+  clearDisplayDraft()
   cancelDrag()
   resetPicks()
   logHistory=[]
@@ -168,7 +169,7 @@ async function api(url, method='GET', data) {
     body=JSON.stringify(data)
     headers['Content-Type']='application/json'
   }
-  const r=await fetch(url,{headers,method,body})
+  const r=await fetch(url,{headers,method,body,keepalive:url==='/settings?section=display_fields'})
   const backendVersion=r.headers.get('X-Frame-Version')
   if(!updating && uiVersion && backendVersion && backendVersion!==uiVersion){
     location.reload()
@@ -496,6 +497,7 @@ function eventAlphaLabel(){
 }
 $('eventAlpha').oninput=eventAlphaLabel
 function programFields(){
+  $('eventColor').value=model.settings.event_background||'#000000'
   $('eventAlpha').value=model.settings.event_transparency??35
   eventAlphaLabel()
   $('eventTitle').value=model.settings.event_name
@@ -815,6 +817,7 @@ $('login').onsubmit=run(async()=>{
   await refresh(true)
 })
 $('logout').onclick=run(async()=>{
+  await flushDisplay()
   await deviceStore('delete').catch(()=>{})
   try{await api('/logout','POST')}finally{exit()}
 })
@@ -877,21 +880,76 @@ function backgroundControls(){
 }
 for(const key of ['backdrop','blur','dim','feather']) $(key).oninput=backgroundControls
 $('morePlayback').addEventListener('invalid',()=>{$('morePlayback').open=true},true)
-$('settings').onsubmit=run(async()=>{
-  const cfg={...model.settings}
-  if(folder) delete cfg.order
-  for(const key of Object.keys(cfg)) if($(key)) {
-    const value=$(key).value
-    cfg[key]=typeof cfg[key]==='number'?Number(value):typeof cfg[key]==='boolean'?value==='true':value
+const displayKeys={eventTitle:'event_name',eventColor:'event_background',eventPosition:'event_position',
+  eventAlpha:'event_transparency',noticeSeconds:'announcement_seconds'}
+const displayForm=$('settings')
+let displayTimer, displayChain=Promise.resolve(), displayDraft=new Map(), displayBusy=0
+function clearDisplayDraft(){
+  clearTimeout(displayTimer)
+  displayDraft=new Map()
+  displayBusy=0
+  $('displayStatus').textContent=''
+}
+function flushDisplay(){
+  clearTimeout(displayTimer)
+  if(!displayDraft.size || !token || role!=='admin') return displayChain
+  const draft=displayDraft
+  const patch=Object.fromEntries(draft)
+  draft.clear()
+  displayBusy++
+  $('displayStatus').textContent='Speichert …'
+  displayChain=displayChain.then(async()=>{
+    if(draft!==displayDraft || role!=='admin') return
+    try{
+      const saved=await api('/settings?section=display_fields','PUT',patch)
+      if(draft!==displayDraft) return
+      if(!saved || typeof saved!=='object') throw Error('Bitte Dashboard neu laden')
+      Object.assign(model.settings,saved)
+      if(displayBusy===1 && !draft.size) $('displayStatus').textContent=displayForm.matches(':invalid')?'Eingabe prüfen':'Gespeichert'
+    }catch(error){
+      if(draft!==displayDraft) return
+      $('displayStatus').textContent='Nicht gespeichert'
+      notice('Anzeige nicht gespeichert · '+error.message)
+      for(const [key,value] of Object.entries(patch)){
+        const control=displayForm.querySelector('#'+(Object.keys(displayKeys).find(k=>displayKeys[k]===key)||key))
+        if(control && control.value.trim()===String(value) && !draft.has(key)){
+          control.value=model.settings[key]
+        }
+      }
+      eventAlphaLabel()
+      backgroundControls()
+    }finally{if(draft===displayDraft) displayBusy--}
+  })
+  return displayChain
+}
+function editDisplay(e){
+  const field=e.target
+  if(!field.matches('select,input') || !model || role!=='admin' || e.isComposing) return
+  const key=displayKeys[field.id]||field.id
+  if(!Object.hasOwn(model.settings,key)) return
+  if(!field.validity.valid){
+    displayDraft.delete(key)
+    $('displayStatus').textContent='Eingabe prüfen'
+    if(e.type==='change') field.reportValidity()
+    return
   }
-  cfg.event_name=$('eventTitle').value.trim()
-  cfg.event_position=$('eventPosition').value
-  cfg.event_transparency=Number($('eventAlpha').value)
-  cfg.announcement_seconds=Number($('noticeSeconds').value)
-  await api('/settings?section=display_all','PUT',cfg)
-  await refresh()
-  notice('Anzeige gespeichert')
-})
+  const value=field.value.trim()
+  const typed=typeof model.settings[key]==='number'?Number(value):
+    typeof model.settings[key]==='boolean'?value==='true':value
+  if(e.type==='input' && field.tagName==='SELECT') return
+  displayDraft.set(key,typed)
+  clearTimeout(displayTimer)
+  if(e.type==='change') flushDisplay()
+  else{
+    $('displayStatus').textContent='…'
+    displayTimer=setTimeout(flushDisplay,400)
+  }
+}
+displayForm.addEventListener('input',editDisplay)
+displayForm.addEventListener('change',editDisplay)
+displayForm.onsubmit=e=>{e.preventDefault();flushDisplay()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden) flushDisplay()})
+window.addEventListener('pagehide',flushDisplay)
 $('openPassword').onclick=()=>{
   $('account').open=false
   $('passwordForm').reset()
@@ -1168,7 +1226,12 @@ function showPage(){
   }
   if(page==='system') refreshDevice()
   if(page==='protocol') refreshLog()
-  if(page==='settings') programFields()
+  if(page!=='settings') flushDisplay()
+  else if(!displayBusy && !displayDraft.size){
+    for(const [key,value] of Object.entries(model.settings)) if($(key)) $(key).value=value
+    backgroundControls()
+    programFields()
+  }
   if(page!=='collections') cancelGroup()
   if(page==='branding') run(loadBrand)()
 }

@@ -54,6 +54,7 @@ class Settings(BaseModel):
     feather: int = 7
     event_name: str = ""
     event_transparency: int = 35
+    event_background: str = "#000000"
     event_position: Literal["tl","tc","tr","bl","bc","br"] = "tc"
     announcement_seconds: int = 20
     seconds: int = 10
@@ -389,6 +390,7 @@ def playlist():
                 meta = dict(folder=folder, name=name, folderName=info["name"])
                 if folder == "event":
                     meta.update(text=cfg["event_name"], transparency=cfg["event_transparency"],
+                                background=cfg["event_background"],
                                 corner=position(cfg["event_position"], result["logo"]))
                 elif folder == "notices":
                     meta.update(seconds=cfg["announcement_seconds"])
@@ -1160,6 +1162,8 @@ def settings(data: Settings, folder: str = "", section: str = ""):
                 target(name, folder)
             save(directory(folder) / ".order.json", data.order)
         return
+    if not re.fullmatch("#[0-9a-fA-F]{6}", data.event_background):
+        raise HTTPException(400, "Ungültige Event-Hintergrundfarbe")
     if not 0 <= data.event_transparency <= 100:
         raise HTTPException(400, "Transparenz muss zwischen 0 und 100 % liegen")
     if not 1 <= data.announcement_seconds <= 86400 or len(data.event_name) > 80:
@@ -1172,6 +1176,7 @@ def settings(data: Settings, folder: str = "", section: str = ""):
             current.event_name = data.event_name.strip()
             current.event_position = data.event_position
             current.event_transparency = data.event_transparency
+            current.event_background = data.event_background
             current.announcement_seconds = data.announcement_seconds
             save(CONFIG, current.dict())
         return
@@ -1184,6 +1189,17 @@ def settings(data: Settings, folder: str = "", section: str = ""):
     for name in data.order:
         target(name)
     with lock:
+        if section == "display_fields":
+            # Merge only edited controls so concurrent admins and event ordering are independent.
+            changes = data.dict(exclude_unset=True, exclude={"order"})
+            if "event_position" in changes and position(data.event_position, logo_info()) != data.event_position:
+                raise HTTPException(409, "Diese Ecke ist für das Hauptlogo belegt")
+            if "event_name" in changes:
+                changes["event_name"] = data.event_name.strip()
+            current = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
+            if changes:
+                save(CONFIG, {**current.dict(), **changes})
+            return changes
         if section in ("display", "display_all", "order"):
             current = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
             if section == "display_all":
@@ -1193,7 +1209,7 @@ def settings(data: Settings, folder: str = "", section: str = ""):
                 data.order = current.order
             elif section == "display":
                 data.order = current.order
-                for key in ("event_name", "event_position", "event_transparency", "announcement_seconds"):
+                for key in ("event_name", "event_position", "event_transparency", "event_background", "announcement_seconds"):
                     setattr(data, key, getattr(current, key))
             else:
                 current.order = data.order
