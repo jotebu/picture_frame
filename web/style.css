@@ -457,7 +457,7 @@ header #pageTitle.groupTitle{
 /* 30 px visible button inside a 44 px hit area. */
 #deleteMarked{
   flex:0 0 44px;width:44px;height:44px;padding:0;border:7px solid transparent;
-  background-clip:padding-box;border-radius:14px;font:400 21px/1 system-ui
+  background-clip:padding-box;border-radius:14px
 }
 #deleteMarked:disabled{opacity:.55}
 #deleteBox h2{font-size:1.2rem;margin-bottom:22px}

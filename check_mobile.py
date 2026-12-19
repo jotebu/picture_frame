@@ -206,7 +206,7 @@ with sync_playwright() as pw:
                 const style = getComputedStyle(button)
                 return button.offsetWidth === 44 && button.offsetHeight === 44 &&
                     button.clientWidth === 30 && button.clientHeight === 30 &&
-                    style.backgroundClip === 'padding-box'
+                    style.backgroundClip === 'padding-box' && button.querySelector('svg')?.clientWidth === 17
             }""")
             assert page.locator('#deleteMarked').bounding_box()['x'] > page.locator('#libraryBar').bounding_box()['x']
             assert page.locator('.dragHandle').count()==2
