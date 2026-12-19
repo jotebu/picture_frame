@@ -85,7 +85,7 @@ function overlay(meta){
   extra.dataset.corner=meta.corner
   if(meta.logo){
     extra.className='logo-plate'
-    extra.dataset.style='soft'
+    extra.dataset.style='plain'
     const img=new Image()
     img.alt=''
     img.onload=()=>{if(key===overlayKey){extra.replaceChildren(img);extra.hidden=false}}

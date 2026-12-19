@@ -329,7 +329,7 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 #collections .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin-block:12px}
 #groupList{margin-top:12px}
 .groupRow{display:grid;grid-template-columns:54px minmax(0,1fr) auto auto;gap:12px;align-items:center;border-top:1px solid var(--edge);padding:12px 0}
-.groupRow img{width:54px;height:46px;object-fit:contain;background:white;padding:4px;border-radius:8px}
+.groupRow img{width:54px;height:46px;object-fit:contain;filter:drop-shadow(0 1px 2px rgb(0 0 0 / 16%))}
 .groupRow strong{overflow-wrap:anywhere}
 .groupRow button:last-child{color:var(--danger)}
 #programForm>label{margin:12px 0 18px;max-width:390px}

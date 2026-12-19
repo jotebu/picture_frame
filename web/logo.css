@@ -1,7 +1,7 @@
 /* Identical proportions in the dashboard preview and on the rotated display. */
 .logo-screen{container-type:size}
 .logo-plate{position:absolute;z-index:2;pointer-events:none;isolation:isolate;
-  --x:3%;--y:3%;--radius:.85cqw;line-height:0}
+  --shadow-y:.18cqw;--x:3%;--y:3%;--radius:.85cqw;line-height:0}
 .logo-plate:empty,.logo-plate[hidden]{display:none}
 .logo-plate[data-corner^="t"]{top:var(--y)}
 .logo-plate[data-corner^="b"]{bottom:var(--y)}
@@ -10,7 +10,7 @@
 .logo-plate img{display:block;width:var(--logo-width,17cqw);height:auto;max-height:13cqh;object-fit:contain}
 .logo-plate:not([data-style="plain"])::before{
   content:"";position:absolute;inset:0;z-index:-1;background:white;
-  border-radius:inherit;box-shadow:0 .18cqw .65cqw rgb(0 0 0 / 20%)}
+  border-radius:inherit;box-shadow:0 var(--shadow-y) .65cqw rgb(0 0 0 / 20%)}
 .logo-plate[data-style="soft"]{padding:.8cqw;border-radius:var(--radius)}
 .logo-plate[data-style="soft"]::before{filter:blur(.18cqw)}
 .logo-plate[data-style="corner"]{--x:0%;--y:0%;padding:1.55cqw 2.45cqw}
@@ -18,3 +18,9 @@
 .logo-plate[data-style="corner"][data-corner="tr"]{border-bottom-left-radius:4cqw}
 .logo-plate[data-style="corner"][data-corner="bl"]{border-top-right-radius:4cqw}
 .logo-plate[data-style="corner"][data-corner="br"]{border-top-left-radius:4cqw}
+
+/* Follow the alpha contour of group artwork, without a rectangular backing. */
+#extra.logo-plate img{
+  width:auto;max-width:17cqw;max-height:13cqh;
+  filter:drop-shadow(0 var(--shadow-y) .325cqw rgb(0 0 0 / 16%))
+}

@@ -142,7 +142,7 @@ async function verifyFolders(source){
   const tick=new Function('document','Image','fetch','AbortSignal','Date','setTimeout',source.slice(0,source.lastIndexOf('loop()'))+';return tick')(
     doc,Media,async()=>({ok:true,json:async()=>state}),{timeout(){}},{now:()=>clock},()=>{})
   await tick()
-  if(extra.hidden || extra.dataset.corner!=='bl' || !extra.lastChild.src.includes('folder=abc')) throw Error('group logo')
+  if(extra.hidden || extra.dataset.style!=='plain' || extra.dataset.corner!=='bl' || !extra.lastChild.src.includes('folder=abc')) throw Error('group logo')
   items.g={folder:'abc',name:'test.jpg',page:1}
   await tick()
   if(!extra.hidden || extra.lastChild || !stage.lastChild.media.src.includes('test.jpg')) throw Error('optional group logo')
