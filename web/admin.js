@@ -106,6 +106,8 @@ function groupTitle(){
   }).catch(()=>{if(request===titleRequest) titleRevision=''})
 }
 function exit() {
+  cancelDrag()
+  resetPicks()
   logHistory=[]
   logStamp=''
   $('logRound').replaceChildren()
@@ -537,6 +539,8 @@ $('folderSelect').onchange=run(async()=>{
   if(zone.disabled){$('folderSelect').value=folder;return}
   closeViewer()
   const prior=folder
+  cancelDrag()
+  resetPicks()
   folder=requested
   $('mediaTools').inert=$('panel').inert=zone.disabled=true
   try{
@@ -545,6 +549,142 @@ $('folderSelect').onchange=run(async()=>{
   }catch(e){folder=prior;$('folderSelect').value=prior;throw e}
   finally{$('mediaTools').inert=$('panel').inert=zone.disabled=false}
 })
+const picks=new Map()
+let selectedFolder='', removing=false, sorting=false
+function updatePicks(){
+  $('deleteMarked').disabled=!picks.size || removing || sorting
+}
+function resetPicks(){
+  picks.clear()
+  $('deleteBox').close()
+  updatePicks()
+}
+function selectMedia(card,name,data){
+  const area=document.createElement('label')
+  area.className='pickMedia'
+  const box=document.createElement('input')
+  box.type='checkbox'
+  box.checked=picks.has(name)
+  box.setAttribute('aria-label',name+' markieren')
+  box.onchange=()=>{
+    if(box.checked) picks.set(name,data.images[name])
+    else picks.delete(name)
+    updatePicks()
+  }
+  area.append(box)
+  card.append(area)
+}
+$('deleteMarked').onclick=()=>{
+  if(!picks.size || folder!==selectedFolder || removing || sorting) return
+  const destination=folder, files=[...picks], session=token
+  $('deleteQuestion').textContent=files.length===1?'Soll 1 Bild gelöscht werden?':'Sollen '+files.length+' Bilder gelöscht werden?'
+  $('deleteBox').showModal()
+  $('confirmMarked').onclick=run(async()=>{
+    $('deleteBox').close()
+    if(destination!==folder || token!==session || removing) return
+    removing=true
+    updatePicks()
+    $('library').inert=true
+    let done=0
+    try{
+      for(const [name,revision] of files){
+        if(token!==session || folder!==destination) break
+        await api('/image/'+encodeURIComponent(name)+'?folder='+destination+'&revision='+encodeURIComponent(revision),'DELETE')
+        picks.delete(name)
+        done++
+      }
+    }catch(error){
+      notice(done+' von '+files.length+' gelöscht · '+error.message)
+    }finally{
+      removing=false
+      $('library').inert=false
+      updatePicks()
+      if(token===session){stamp=null;await refresh()}
+    }
+  })
+}
+$('cancelMarked').onclick=()=>$('deleteBox').close()
+
+async function moveEvent(data,from,to){
+  if(sorting || removing || folder!=='event' || role!=='admin' || from===to || to<0 || to>=data.settings.order.length) return
+  const order=data.settings.order.slice()
+  order.splice(to,0,order.splice(from,1)[0])
+  sorting=true
+  updatePicks()
+  try{
+    await api('/settings?section=order&folder=event','PUT',{...data.settings,order})
+    await refresh()
+  }catch(error){notice(error.message)}
+  finally{sorting=false;updatePicks()}
+}
+let cancelDrag=()=>{}
+function eventDrag(card,img,data,index){
+  const grip=button('⠿','Verschieben',()=>{})
+  grip.className='dragHandle'
+  grip.setAttribute('aria-label',data.settings.order[index]+' verschieben')
+  grip.onkeydown=e=>{
+    if(e.key!=='ArrowLeft' && e.key!=='ArrowRight') return
+    e.preventDefault()
+    moveEvent(data,index,index+(e.key==='ArrowRight'?1:-1))
+  }
+  card.append(grip)
+  img.draggable=false
+  const gallery=$('gallery')
+  card.onpointerdown=e=>{
+    if(sorting || removing || !e.isPrimary || e.button!==0 ||
+       (e.target!==grip && e.target!==img && !(e.pointerType==='mouse' && e.target.classList.contains('mobileTile')))) return
+    const id=e.pointerId
+    let x=e.clientX,y=e.clientY,ghost,dest,frame
+    function paint(){
+      ghost.style.transform='translate3d('+(x-48)+'px,'+(y-36)+'px,0)'
+      const rect=gallery.getBoundingClientRect()
+      if(x>=rect.left && x<=rect.right && y>=rect.top && y<=rect.bottom){
+        if(y<rect.top+36) gallery.scrollTop-=9
+        else if(y>rect.bottom-36) gallery.scrollTop+=9
+      }
+      const hit=document.elementFromPoint(x,y)?.closest('#gallery article')
+      if(dest!==hit){
+        dest?.classList.remove('dropTarget')
+        dest=hit
+        if(dest!==card) dest?.classList.add('dropTarget')
+      }
+    }
+    function scroll(){paint();frame=requestAnimationFrame(scroll)}
+    function move(ev){
+      if(ev.pointerId!==id) return
+      x=ev.clientX;y=ev.clientY
+      if(ghost || Math.hypot(x-e.clientX,y-e.clientY)<6) return
+      ghost=document.createElement('canvas')
+      ghost.width=192
+      ghost.height=144
+      if(img.naturalWidth){
+        const scale=Math.min(192/img.naturalWidth,144/img.naturalHeight)
+        const w=img.naturalWidth*scale,h=img.naturalHeight*scale
+        ghost.getContext('2d').drawImage(img,(192-w)/2,(144-h)/2,w,h)
+      }
+      ghost.className='dragGhost'
+      document.body.append(ghost)
+      card.classList.add('moving')
+      scroll()
+    }
+    function finish(ev){
+      if(ev && ev.pointerId!==id) return
+      if(ghost && ev?.type==='pointerup'){x=ev.clientX;y=ev.clientY;paint()}
+      const to=Array.from(gallery.children).indexOf(dest)
+      cancelAnimationFrame(frame)
+      ghost?.remove()
+      dest?.classList.remove('dropTarget')
+      card.classList.remove('moving')
+      card.onpointermove=card.onpointerup=card.onpointercancel=card.onlostpointercapture=null
+      cancelDrag=()=>{}
+      if(ghost && ev?.type==='pointerup') moveEvent(data,index,to)
+    }
+    cancelDrag=()=>finish()
+    card.onpointermove=move
+    card.onpointerup=card.onpointercancel=card.onlostpointercapture=finish
+    card.setPointerCapture(id)
+  }
+}
 async function refresh(full=false) {
   const turn=++refreshNumber
   const session=token
@@ -557,6 +697,7 @@ async function refresh(full=false) {
   $('openPassword').hidden=role==='group'
   $('identity').textContent=identity.username
   $('account').hidden=false
+  $('deleteMarked').hidden=!['admin','group'].includes(role)
   $('panel').hidden=role==='upload'
   $('folderSelect').hidden=role!=='admin'
   $('uploadHint').hidden=role!=='upload'
@@ -607,6 +748,11 @@ async function refresh(full=false) {
   if (hash===stamp) return
   stamp=hash
   if(viewer.open) showMedia(viewed,true)
+  cancelDrag()
+  if(selectedFolder!==data.folder) resetPicks()
+  selectedFolder=data.folder
+  for(const [name,version] of picks) if(data.images[name]!==version) picks.delete(name)
+  updatePicks()
   observer.disconnect()
   const scrollTop=$('gallery').scrollTop
   $('gallery').replaceChildren()
@@ -622,21 +768,13 @@ async function refresh(full=false) {
     caption.title=name
     const label=document.createElement('small')
     label.textContent=/[.]pdf$/i.test(name)?'PDF':({ready:'▶ Video',pending:'Wird vorbereitet …',error:'Konvertierung fehlgeschlagen'})[data.videos[name]]||'Foto'
-    const move=async delta=>{
-      const list=order.slice()
-      list.splice(i,1)
-      list.splice(i+delta,0,name)
-      await api('/settings?section=order&folder='+data.folder,'PUT',{...data.settings,order:list})
-      await refresh()
-    }
-    card.append(img,caption,label,button('←','Früher',()=>move(-1),i===0),
-      button('→','Später',()=>move(1),i===order.length-1),
-      button('Löschen','Datei löschen',async()=>{
+    card.append(img,caption,label)
+    const deleteOne=button('Löschen','Datei löschen',async()=>{
         if(confirm(name+' dauerhaft löschen?')) {
           await api('/image/'+encodeURIComponent(name)+'?folder='+model.folder,'DELETE')
           await refresh()
         }
-      }))
+      })
     const tile=button('',name,()=>showMedia(name))
     tile.className='mobileTile'
     tile.setAttribute('aria-label','Vorschau öffnen · '+name)
@@ -646,8 +784,10 @@ async function refresh(full=false) {
       badge.textContent=({pdf:'PDF',ready:'▶',pending:'In Arbeit',error:'Fehler'})[state]
       tile.append(badge)
     }
-    if(role==='group') card.querySelectorAll('button').forEach((b,index)=>{if(index<2)b.remove()})
+    selectMedia(card,name,data)
+    if(data.folder==='event' && role==='admin') eventDrag(card,img,data,i)
     card.insertBefore(tile,caption)
+    card.append(deleteOne)
     $('gallery').append(card)
     if (!['pending','error'].includes(data.videos[name])) observer.observe(img)
   })
@@ -809,7 +949,7 @@ run(async()=>{
   showSetup(setup.required)
   if(token || await restore()) await refresh(true)
 })().finally(()=>document.documentElement.classList.add('appReady'))
-setInterval(()=>{if(!updating && token && role && !document.hidden) refresh().catch(()=>{})},7000)
+setInterval(()=>{if(!removing && !sorting && !updating && token && role && !document.hidden) refresh().catch(()=>{})},7000)
 
 let wifiState, querying=false
 async function wifiRefresh() {

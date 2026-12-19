@@ -142,6 +142,45 @@ with sync_playwright() as pw:
             if(!$('logSummary').textContent.includes('Abweichungen')) throw Error('missing notice')
         }""")
         page.close()
+        bulk = admin[admin.index("const picks=new Map()"):admin.index("async function refresh(full")]
+        render = admin[admin.index("  const order=data.settings.order\n"):admin.index("$('login').onsubmit")]
+        button = admin[admin.index("function button("):admin.index("let userStamp")]
+        for width in (375,1280):
+            page = browser.new_page(viewport={"width":width,"height":850},has_touch=width<600)
+            page.set_content(html)
+            page.add_style_tag(content=css)
+            page.evaluate("""() => {
+                const $=id=>document.getElementById(id)
+                const folder='event',token='test',role='admin',viewer={open:false}
+                const observer={observe(){},disconnect(){}},run=f=>f,refresh=async()=>{}
+                const api=async(...args)=>{window.calls.push(args)}
+                window.calls=[]
+                const data={folder,settings:{order:['a.jpg','b.jpg']},images:{'a.jpg':'1','b.jpg':'2'},videos:{}}
+                let stamp=null
+                $('login').hidden=true
+                document.querySelector('main').hidden=false
+                for(const key of ['library','panel','folderSelect','deleteMarked']) $(key).hidden=false
+                $('libraryPercent').textContent='10 %'
+                """ + button + bulk + "function draw(){" + render + "draw()}")
+            check(page, "event gallery", width)
+            assert page.locator('#deleteMarked').is_visible()
+            assert page.locator('#deleteMarked').bounding_box()['x'] > page.locator('#libraryBar').bounding_box()['x']
+            assert page.locator('.dragHandle').count()==2
+            assert page.locator('.dragHandle').first.evaluate("b=>getComputedStyle(b).touchAction==='none'")
+            grip = page.locator('.dragHandle').first if width<600 else page.locator('#gallery img').first
+            grip.drag_to(page.locator('#gallery article').last, timeout=5000)
+            assert page.evaluate("calls[0][2].order.join()") == "b.jpg,a.jpg"
+            for box in page.locator('.pickMedia input').all():
+                box.check(timeout=5000)
+            page.click('#deleteMarked',timeout=5000)
+            assert page.inner_text('#deleteQuestion') == 'Sollen 2 Bilder gelöscht werden?'
+            page.click('#cancelMarked')
+            assert page.evaluate("calls.length")==1
+            page.click('#deleteMarked')
+            page.click('#confirmMarked')
+            page.wait_for_function("calls.length===3",timeout=5000)
+            assert page.evaluate("calls[1].slice(0,2)") == ["/image/a.jpg?folder=event&revision=1","DELETE"]
+            page.close()
         # The local splash must stay up while the server is unavailable.
         page = browser.new_page(viewport={"width": 1280, "height": 720})
         def player(route):

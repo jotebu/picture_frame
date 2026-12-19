@@ -44,6 +44,10 @@
 <form id="login"><h2 id="heading">Anmelden</h2><label id="first" hidden>Einrichtungscode vom Pi<input id="code" autocomplete="off"></label>
 <div id="loginMode" hidden><button type="button" id="regularMode" aria-pressed="true">Benutzer</button><button type="button" id="groupMode" aria-pressed="false">Gruppe</button></div>
 <label><span id="loginLabel">Benutzername</span><input id="username" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label id="loginPassword">Passwort<input type="password" id="pass" autocomplete="current-password" required></label><label id="rememberRow" hidden><input type="checkbox" id="remember">30 Tage angemeldet bleiben</label><button class="primary" id="submitLogin">Anmelden</button></form>
+<dialog id="deleteBox" aria-labelledby="deleteQuestion">
+<h2 id="deleteQuestion"></h2>
+<div class="row"><button id="cancelMarked" autofocus>Abbrechen</button><button id="confirmMarked">Ja</button></div>
+</dialog>
 <dialog id="viewer" aria-label="Medienvorschau">
   <div class="row"><button id="viewerClose" aria-label="Schließen" autofocus>✕</button>
     <strong id="viewerCount" aria-live="polite"></strong>
@@ -69,8 +73,9 @@
 <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17a5 5 0 0 1-.7-9.9 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 17M12 21V10m-4 4 4-4 4 4"/></svg>
 <span><strong id="dropTitle">Fotos und Videos hier ablegen</strong><small>oder klicken, um Dateien auszuwählen</small></span>
 </button>
-<div class="librarySpace"><div class="row"><strong>Speicher</strong><span id="libraryPercent"></span></div>
+<div class="librarySpace"><div class="spaceMeter"><div class="row"><strong>Speicher</strong><span id="libraryPercent"></span></div>
 <progress id="libraryBar" max="100" aria-label="Speicherbelegung"></progress></div>
+<button type="button" id="deleteMarked" title="Alle markierten Medien löschen" aria-label="Alle markierten Medien löschen" disabled hidden>×</button></div>
 <div id="panel" hidden><div class="row"><span id="count"></span></div>
 <section id="gallery" tabindex="0" aria-label="Fotos und Videos in der Mediathek"></section></div></section>
 <form id="settings" class="surface" hidden><h2>Wiedergabe</h2><div class="grid">

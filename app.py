@@ -1137,10 +1137,12 @@ def validate(tmp, path):
 
 
 @app.delete("/image/{name}")
-def delete(name: str, folder: str = "", user=Depends(member)):
+def delete(name: str, folder: str = "", user=Depends(member), revision: str = ""):
     with lock:
         access(user, folder)
         path = target(name, folder)
+        if revision and (not path.is_file() or stamp(path.stat()) != revision):
+            raise HTTPException(409, "Datei wurde inzwischen geändert. Auswahl prüfen.")
         old = pages(stamp(path.stat())) if path.suffix.lower() == ".pdf" and path.is_file() else None
         path.unlink(missing_ok=True)
         if old:

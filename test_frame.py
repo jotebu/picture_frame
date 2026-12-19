@@ -351,7 +351,9 @@ class FrameTests(unittest.TestCase):
                 self.assertLessEqual(first.height, limit)
                 self.assertGreater(first.getpixel((4,4))[0], 200)
                 self.assertLess(first.getpixel((4,4))[1], 40)
-        self.client.delete(url,headers=self.auth).raise_for_status()
+        self.assertEqual(self.client.delete(url+"&revision=stale",headers=self.auth).status_code,409)
+        revision = self.client.get("/manage?folder=notices",headers=self.auth).json()["images"]["a.pdf"]
+        self.client.delete(url+"&revision="+revision,headers=self.auth).raise_for_status()
 
     def test_playback_history(self):
         request = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"),
