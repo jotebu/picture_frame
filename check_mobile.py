@@ -54,5 +54,11 @@ with sync_playwright() as pw:
                     document.querySelector('#pageTitle').textContent = library ? 'Mediathek' : 'Einstellungen'
                 }""", section)
                 check(page, section, width)
+                if section == "library":
+                    picker = page.locator("#folderSelect").bounding_box()
+                    icon = page.locator("#refresh").bounding_box()
+                    assert picker and icon and picker["x"]+picker["width"] <= icon["x"]+1
+                    assert abs(picker["y"]-icon["y"]) <= 3
+                    assert page.locator("#gallery").bounding_box()["y"] >= icon["y"]+icon["height"]-1
             page.close()
         browser.close()

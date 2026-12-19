@@ -467,12 +467,12 @@ $('folderSelect').onchange=run(async()=>{
   closeViewer()
   const prior=folder
   folder=requested
-  $('panel').inert=zone.disabled=true
+  $('mediaTools').inert=$('panel').inert=zone.disabled=true
   try{
     await refresh()
     $('gallery').scrollTop=0
   }catch(e){folder=prior;$('folderSelect').value=prior;throw e}
-  finally{$('panel').inert=zone.disabled=false}
+  finally{$('mediaTools').inert=$('panel').inert=zone.disabled=false}
 })
 async function refresh(full=false) {
   const turn=++refreshNumber
