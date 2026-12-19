@@ -251,7 +251,7 @@ function closeViewer(){
 function showMedia(name,reload=false){
   const order=model?.settings.order || []
   const i=order.indexOf(name)
-  if(!phone.matches || !['admin','group'].includes(role) || i<0) return closeViewer()
+  if(!phone.matches || !['admin','upload','group'].includes(role) || i<0) return closeViewer()
   resetPhoto(reload)
   viewed=name
   $('viewerName').textContent=name
@@ -665,7 +665,7 @@ $('deleteMarked').onclick=()=>{
 $('cancelMarked').onclick=()=>$('deleteBox').close()
 
 async function moveEvent(data,from,to){
-  if(sorting || removing || folder!=='event' || role!=='admin' || from===to || to<0 || to>=data.settings.order.length) return
+  if(sorting || removing || folder!=='event' || !['admin','upload'].includes(role) || from===to || to<0 || to>=data.settings.order.length) return
   const order=data.settings.order.slice()
   order.splice(to,0,order.splice(from,1)[0])
   sorting=true
@@ -756,21 +756,14 @@ async function refresh(full=false) {
   $('openPassword').hidden=role==='group'
   $('identity').textContent=identity.username
   $('account').hidden=false
-  $('deleteMarked').hidden=!['admin','group'].includes(role)
-  $('panel').hidden=role==='upload'
-  $('folderSelect').hidden=role!=='admin'
-  $('uploadHint').hidden=role!=='upload'
+  $('deleteMarked').hidden=!['admin','upload','group'].includes(role)
+  $('panel').hidden=false
+  $('folderSelect').hidden=role==='group'
   if(role==='group') folder=identity.folder
-  if(role==='upload') {
-    $('login').hidden=true
-    document.querySelector('main').hidden=$('logout').hidden=false
-    if(full) showPage()
-    return
-  }
   let data
   try{data=await api('/manage?folder='+folder)}
   catch(e){
-    if(turn===refreshNumber && role==='admin' && folder && e.status===404){folder='';return refresh(full)}
+    if(turn===refreshNumber && role!=='group' && folder && e.status===404){folder='';return refresh(full)}
     throw e
   }
   if(turn!==refreshNumber || data.folder!==folder) return
@@ -783,6 +776,14 @@ async function refresh(full=false) {
   if(role==='group'){
     if(full) showPage()
     else groupTitle()
+  }else if(role==='upload'){
+    const hash=JSON.stringify(data.folders)
+    if(folderHash!==hash){
+      folderHash=hash
+      $('folderSelect').replaceChildren(...Object.entries(data.folders).map(([id,f])=>new Option(f.name,id)))
+    }
+    $('folderSelect').value=folder
+    if(full) showPage()
   }else{
     renderFolders(data)
     renderRemote(data.remote)
@@ -844,7 +845,7 @@ async function refresh(full=false) {
       tile.append(badge)
     }
     selectMedia(card,name,data)
-    if(data.folder==='event' && role==='admin') eventDrag(card,img,data,i)
+    if(data.folder==='event' && ['admin','upload'].includes(role)) eventDrag(card,img,data,i)
     card.insertBefore(tile,caption)
     card.append(deleteOne)
     $('gallery').append(card)
@@ -906,7 +907,7 @@ async function uploadFiles(files){
         errors.push(file.name+' – Format nicht unterstützt')
         continue
       }
-      if(role==='admin' && (model.settings.order.includes(file.name) || added.has(file.name)) &&
+      if(['admin','upload'].includes(role) && (model.settings.order.includes(file.name) || added.has(file.name)) &&
           !confirm(file.name+' ersetzen?')) continue
       notice('Upload '+(i+1)+' / '+files.length+' · '+file.name)
       try {
@@ -1263,7 +1264,7 @@ function showPage(){
   }
   for (const tab of $('categories').children) tab.setAttribute('aria-current',tab.dataset.page===page?'page':'false')
   if(role==='group') groupTitle()
-  else $('pageTitle').textContent=role==='admin'?(library?'Mediathek':'Einstellungen'):'Medien hochladen'
+  else $('pageTitle').textContent=library?'Mediathek':'Einstellungen'
   document.title=titles[page]+' · Bilderrahmen'
   $('pageTitle').focus({preventScroll:true})
   window.scrollTo(0,0)

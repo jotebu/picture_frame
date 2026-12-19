@@ -214,7 +214,7 @@ with sync_playwright() as pw:
             page.add_style_tag(content=css)
             page.evaluate("""() => {
                 const $=id=>document.getElementById(id)
-                const folder='event',token='test',role='admin',viewer={open:false}
+                const folder='event',token='test',role='upload',viewer={open:false}
                 const observer={observe(){},disconnect(){}},run=f=>f,refresh=async()=>{}
                 const api=async(...args)=>{window.calls.push(args)}
                 window.calls=[]

@@ -94,7 +94,7 @@ class FrameTests(unittest.TestCase):
         change(url,headers=self.auth,json={"role":"upload"}).raise_for_status()
         self.assertEqual(self.client.get("/me",headers=second).status_code,401)
         guest = login(data)
-        self.assertEqual(self.client.get("/manage",headers=guest).status_code,403)
+        self.assertNotIn("users",self.client.get("/manage",headers=guest).json())
         self.assertEqual(change(url,headers=guest,json={"role":"admin"}).status_code,403)
         change(url,headers=self.auth,json={"role":"admin"}).raise_for_status()
         self.assertEqual(self.client.get("/me",headers=guest).status_code,401)
@@ -422,8 +422,30 @@ class FrameTests(unittest.TestCase):
         Image.new("RGB",(10,10)).save(buf,"PNG")
         url = "/image/example.png"
         self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
-        self.assertEqual(self.client.put(url,headers=guest,content=buf.getvalue()).status_code,409)
-        for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("GET","/device"),("PUT","/device/fan/quiet"),("DELETE","/users/andy"),("GET",url),("DELETE",url),("POST","/users"),
+        self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
+        listing = self.client.get("/manage",headers=guest).json()
+        self.assertEqual(set(listing),{"settings","images","videos","folders","folder"})
+        self.assertEqual(set(listing["settings"]),{"order"})
+        self.assertIn("example.png", listing["images"])
+        self.assertTrue({"", "event", "notices"} <= set(listing["folders"]))
+        self.client.get("/preview/example.png",headers=guest).raise_for_status()
+        self.client.delete(url,headers=guest).raise_for_status()
+        for folder in ("event", "notices"):
+            urls = ["/image/role-"+name+".png?folder="+folder for name in ("a","b")]
+            for path in urls:
+                self.client.put(path,headers=guest,content=buf.getvalue()).raise_for_status()
+            manage = "/manage?folder="+folder
+            order = self.client.get(manage, headers=guest).json()["settings"]["order"][::-1]
+            response = self.client.put("/settings?section=order&folder="+folder,headers=guest,
+                                       json={"order":order})
+            if folder=="event":
+                response.raise_for_status()
+                self.assertEqual(order,self.client.get(manage,headers=guest).json()["settings"]["order"])
+            else:
+                self.assertEqual(response.status_code,403)
+            for path in urls:
+                self.client.delete(path,headers=guest).raise_for_status()
+        for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage?history=true"),("GET","/device"),("PUT","/device/fan/quiet"),("DELETE","/users/andy"),("GET",url),("PUT","/settings?section=display_fields"),("PUT","/settings?section=order"),("POST","/users"),
                             ("PUT","/remote"),("PUT","/settings"),("POST","/system/reboot")]:
             self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
         second = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]

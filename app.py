@@ -211,8 +211,8 @@ def directory(key):
     return path
 
 
-def access(user, key, adding=False):
-    if user["role"] == "admin" or (adding and not key and user["role"] == "upload"):
+def access(user, key):
+    if user["role"] in ("admin", "upload"):
         return
     if user["role"] == "group" and key and accounts().get(user["username"], {}).get("folder") == key:
         return
@@ -923,6 +923,11 @@ def manage(request: Request, folder: str = "", user=Depends(member), history: bo
                         videos=listing["videos"], folder=folder,
                         groupLogo=accounts()[user["username"]].get("logo"))
         available = folders()
+        if user["role"] == "upload":
+            # The existing role ID is retained for accounts and remembered devices.
+            return dict(settings={"order": listing["settings"]["order"]}, images=listing["images"],
+                        videos=listing["videos"], folder=folder,
+                        folders={key: {"name": info["name"]} for key, info in available.items()})
         for meta in available.values():
             if "corner" in meta:
                 meta["corner"] = position(meta["corner"], listing["logo"])
@@ -984,7 +989,7 @@ def image(name: str, folder: str = "", page: int = 1):
 
 @app.put("/image/{name}")
 async def upload(name: str, request: Request, folder: str = "", user=Depends(member)):
-    access(user, folder, True)
+    access(user, folder)
     path = target(name, folder)
     pdf = path.suffix.lower() == ".pdf"
     prepared = None
@@ -1010,10 +1015,10 @@ async def upload(name: str, request: Request, folder: str = "", user=Depends(mem
                 await run_in_threadpool(validate, tmp, path)
             tmp.chmod(0o660)
             with lock:
-                access(member(request), folder, True)
+                access(member(request), folder)
                 if path != target(name, folder):
                     raise HTTPException(409, "Ordner geändert")
-                if user["role"] == "admin":
+                if user["role"] in ("admin", "upload"):
                     old_pages = pages(stamp(path.stat())) if pdf and path.is_file() else None
                     os.replace(tmp, path)
                     prepared = None
@@ -1153,11 +1158,23 @@ def delete(name: str, folder: str = "", user=Depends(member), revision: str = ""
             shutil.rmtree(old, ignore_errors=True)
 
 
-@app.put("/settings", dependencies=[Depends(admin)])
+def settings_access(folder: str = "", section: str = "", user=Depends(member)):
+    if user["role"] == "admin":
+        return
+    if user["role"] == "upload" and folder == "event" and section == "order":
+        return
+    raise HTTPException(403, "Nur für Administratoren")
+
+
+@app.put("/settings", dependencies=[Depends(settings_access)])
 def settings(data: Settings, folder: str = "", section: str = ""):
     if folder:
         with lock:
             directory(folder)
+            if folder == "event" and section == "order":
+                current_names = catalog(True, folder)["images"]
+                if len(data.order) != len(current_names) or set(data.order) != set(current_names):
+                    raise HTTPException(409, "Event wurde geändert. Bitte aktualisieren.")
             for name in data.order:
                 target(name, folder)
             save(directory(folder) / ".order.json", data.order)

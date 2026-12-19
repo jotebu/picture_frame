@@ -25,7 +25,7 @@ Der Dienst prüft beim Login und jeder authentifizierten Gruppenanfrage die dire
 
 ### Ordner
 
-- **Allgemein** enthält die bisherigen Medien. Bestehende Upload-Konten laden nur hier hoch.
+- **Allgemein** enthält die bisherigen Medien. Ab Version 1.7.3 können auch bisherige User-Konten Medien in allen Ordnern ansehen, hochladen, ersetzen und löschen.
 - **Einstellungen → Gruppen → + Gruppe** legt bis zu sechs Gruppen an. Gruppenname und Login sind identisch (1–40 Zeichen, auch Umlaute und Leerzeichen). Gruppen verwenden kein Passwort. Das Gruppenlogo (PNG, JPEG oder WebP) ist optional. Für runde Motive PNG oder WebP mit transparenten Ecken verwenden. Der Schatten folgt der Kontur und fällt wie beim Hauptlogo nach unten. Ohne Gruppenlogo bleibt nur das vorhandene Hauptlogo sichtbar. **Bearbeiten** erlaubt Umbenennen sowie Logo- und Positionswechsel. Ohne neue Datei bleibt das bisherige Logo erhalten. Zum Entfernen **Gruppenlogo entfernen** auswählen und speichern. Das Löschen entfernt Konto und Gruppe aus der Wiedergabe. Die Dateien bleiben im geschützten Verzeichnis `/var/lib/picture-frame/archiv` und belegen weiter Speicherplatz.
 - **Mediathek** bietet Admins die Ordnerauswahl. Ein Gruppenkonto sieht nur den eigenen Ordner und darf dort hochladen und löschen. Für eine gleichnamige Datei zuerst die alte löschen. Admins können die Reihenfolge am Desktop ändern.
 - In der Mediathek oben links markieren. Der rote Papierkorb neben dem Speicherbalken löscht nach Bestätigung nur die markierten Dateien im geöffneten Ordner. Ein Ordnerwechsel hebt die Auswahl auf.
@@ -55,7 +55,7 @@ Manifest und App-Symbole verwenden feste Varianten der Logo-Adresse und funktion
 
 ## Mediathek am Smartphone
 
-Das Plus öffnet die Dateiauswahl. Admins tippen auf ein Foto oder Videostandbild und blättern durch Wischen oder mit den Pfeilen. Die Vorschau folgt der Fingerbewegung und lädt die benachbarten Bilder vor. Bei aktivierter Bewegungsreduktion entfällt die Animation. Über **•••** lässt sich das Medium nach Bestätigung löschen. Die Reihenfolge wird am Desktop geändert. Der Speicherstand steht unter **Einstellungen → Gerät**. Upload-Konten sehen nur die Dateiauswahl.
+Das Plus öffnet die Dateiauswahl. Admins und User tippen auf ein Foto oder Videostandbild und blättern durch Wischen oder mit den Pfeilen. Die Vorschau folgt der Fingerbewegung und lädt die benachbarten Bilder vor. Bei aktivierter Bewegungsreduktion entfällt die Animation. Über **•••** lässt sich das Medium nach Bestätigung löschen. Im Event-Ordner lässt sich die Reihenfolge auch per Touch ändern. Der Speicherstand steht unter **Einstellungen → Gerät**.
 
 ## Dashboard im normalen LAN und WLAN
 
@@ -158,7 +158,7 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 
 ## Dashboard
 
-Nach dem Login öffnet sich die Mediathek direkt. Einzelne oder mehrere Fotos und Videos auf die gestrichelte Fläche ziehen und loslassen. Der Upload startet sofort. Alternativ die Fläche anklicken oder antippen und Dateien auswählen. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Upload-Konten gelangen direkt zum Dateiupload. Im Kontomenü oben rechts wählen alle Benutzer Dunkel, Hell oder Auto. Auto folgt der Systemeinstellung. Die Auswahl wird im jeweiligen Browser gespeichert. Unter „Passwort ändern“ das bisherige Passwort und zweimal das neue eingeben. Danach nur das betroffene Konto neu anmelden.
+Nach dem Login öffnet sich die Mediathek direkt. Einzelne oder mehrere Fotos und Videos auf die gestrichelte Fläche ziehen und loslassen. Der Upload startet sofort. Alternativ die Fläche anklicken oder antippen und Dateien auswählen. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Im Kontomenü oben rechts wählen alle Benutzer Dunkel, Hell oder Auto. Auto folgt der Systemeinstellung. Die Auswahl wird im jeweiligen Browser gespeichert. Unter „Passwort ändern“ das bisherige Passwort und zweimal das neue eingeben. Danach nur das betroffene Konto neu anmelden.
 
 **Upgrade von 0.3.0** Für die Kurzadresse im Hotspot einmal im ursprünglichen Klon `git pull --ff-only && sudo bash install.sh` ausführen. Das bereits eingerichtete Hotspot-Passwort bleibt erhalten. Das Dashboard-Update allein aktualisiert nur die Webanwendung. Im Hotspot leitet der WLAN-Dienst HTTP auf Port 80 an 8080 weiter, ausschließlich für wlan0 und 192.168.4.1. Die alte Adresse mit Port 8080 funktioniert weiter.
 
@@ -198,16 +198,17 @@ Die Vorschau zeigt die gewählte Position im Quer- oder Hochformat. **Logo speic
 
 | Funktion | Admin | User | Gruppe |
 | --- | --- | --- | --- |
-| Neue Dateien hochladen | Alle Ordner | Allgemein | Eigene Gruppe |
-| Ersetzen | Ja | Nein | Nein |
-| Löschen und Vorschau | Alle Ordner | Nein | Eigene Gruppe |
-| Sortieren und Anzeige konfigurieren | Ja | Nein | Nein |
+| Neue Dateien hochladen | Alle Ordner | Alle Ordner | Eigene Gruppe |
+| Ersetzen | Ja | Ja | Nein |
+| Löschen und Vorschau | Alle Ordner | Alle Ordner | Eigene Gruppe |
+| Event sortieren | Ja | Ja | Nein |
+| Einstellungen und Protokoll | Ja | Nein | Nein |
 | Konten und Gruppen verwalten | Ja | Nein | Nein |
 | Eigenes Passwort ändern | Ja | Ja | Entfällt |
 | Darstellung ändern | Ja | Ja | Ja |
 | Neustart, Gerätename, Lüfterprofil, Update | Ja | Nein | Nein |
 
-Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wählen oder in der Kontoliste ändern. User ist vorausgewählt und entspricht dem bisherigen Upload-Konto. Die bisherigen Kennwörter bleiben beim Rollenwechsel erhalten. Admins können weitere Admins anlegen. Das bei der Einrichtung angelegte Hauptkonto ist immer Admin. Es wird in der Benutzerverwaltung weder aufgelistet noch zur Änderung oder Löschung freigegeben. Bei alten Installationen ohne Markierung übernimmt das erste noch vorhandene Admin-Konto in der gespeicherten Reihenfolge diese Funktion. Ein zusätzliches Konto kann sich nicht selbst löschen. Nur Admins dürfen Rollen zuweisen. Änderungen der Rolle und Löschungen beenden laufende Sitzungen des betroffenen Kontos. Medien bleiben erhalten. Neue Dateien erscheinen ohne Freigabeschritt auf dem TV. Nur vertrauenswürdige Personen einladen. Sitzungen enden spätestens nach zwölf Stunden oder bei Neustart des Servers.
+Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wählen oder in der Kontoliste ändern. User ist vorausgewählt und erhält Zugriff auf die gesamte Mediathek. Die bisherigen Kennwörter bleiben beim Rollenwechsel erhalten. Admins können weitere Admins anlegen. Das bei der Einrichtung angelegte Hauptkonto ist immer Admin. Es wird in der Benutzerverwaltung weder aufgelistet noch zur Änderung oder Löschung freigegeben. Bei alten Installationen ohne Markierung übernimmt das erste noch vorhandene Admin-Konto in der gespeicherten Reihenfolge diese Funktion. Ein zusätzliches Konto kann sich nicht selbst löschen. Nur Admins dürfen Rollen zuweisen. Änderungen der Rolle und Löschungen beenden laufende Sitzungen des betroffenen Kontos. Medien bleiben erhalten. Neue Dateien erscheinen ohne Freigabeschritt auf dem TV. Nur vertrauenswürdige Personen einladen. Sitzungen enden spätestens nach zwölf Stunden oder bei Neustart des Servers.
 
 - **Fotos** – JPG/JPEG bis 64 Megapixel, PNG und WebP bis 32 Megapixel, jeweils maximal 40 MiB. Bei JPEGs mit eingebetteten Zusatzbildern (MPO) wird das Hauptbild geprüft. Die Originaldatei bleibt unverändert. Chromium wertet die EXIF-Ausrichtung aus. Bei HEIC-Fotos vor dem Hochladen als JPEG exportieren.
 - **Handyvideos** – MOV, MP4, M4V und 3GP bis 512 MiB pro Datei. FFmpeg prüft den Videostream und erstellt eine H.264/AAC-Kopie mit 30 fps bis Full HD im Quer- oder Hochformat. Die Drehinformation des Videos wird beim Umwandeln berücksichtigt. HEVC kann besonders bei 4K auf dem Pi länger dauern. HDR/Dolby Vision wird nicht farbverbindlich konvertiert. Für vorhersehbare Farben SDR aufnehmen. Für Originale und Kopien ausreichend Platz lassen. Bei knappem Speicher kann die Konvertierung warten oder fehlschlagen.
@@ -255,7 +256,7 @@ Der Kiosk startet aus der Desktop-Sitzung des ersten Benutzers. Bei einem Prozes
 Vor dem Dauerbetrieb auf der Zielhardware testen:
 
 1. Hoch- und Querformatfoto, Samsung-MP4 und iPhone-MOV hochladen. Vorschauen, Farbe, Orientierung und Ton prüfen.
-2. Upload-Konto testen, gleichnamige Datei ablehnen lassen und das Konto im Admin-Dashboard entfernen.
+2. User-Konto testen, Vorschau, Ersetzen und Löschen prüfen und den fehlenden Einstellungszugriff kontrollieren.
 3. TV drehen, Anpassung und Übergänge prüfen. WLAN trennen, einen kompletten Durchlauf und anschließenden Neustart ohne Netz prüfen.
 4. Nach Wiederverbindung Einstellungen und Dateiliste prüfen. Einen längeren Probelauf mit typischen Videodateien durchführen.
 
