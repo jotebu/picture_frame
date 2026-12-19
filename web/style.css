@@ -15,9 +15,17 @@ h1{text-align:center;font-size:clamp(1.7rem,3.35vw,2.85rem);letter-spacing:-.04e
 .actions{justify-content:end;gap:4px}summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
 button,select,input{font:inherit;border:1px solid var(--edge);border-radius:10px;color:inherit;background:var(--field);padding:10px 14px;min-height:44px}
 button{display:inline-flex;font-weight:600;cursor:pointer;background:var(--tint);justify-content:center;transition:background .15s,transform .15s}
-button:hover:not(:disabled),summary:hover{background:var(--sky)}button:disabled{opacity:.42;cursor:default}
+@media (min-width:651px) and (hover:hover) and (pointer:fine){
+  :where(html:not([data-touch])) button:hover:not(:disabled),:where(html:not([data-touch])) summary:hover{background:var(--sky)}
+}
+button:disabled{opacity:.42;cursor:default}
 button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--action);outline-offset:2px}
-.primary,.primary:hover:not(:disabled){background:var(--action);color:var(--inverse);border:none}.primary:hover{filter:brightness(1.08)}
+.primary{background:var(--action);color:var(--inverse);border:none}
+@media (min-width:651px) and (hover:hover) and (pointer:fine){
+  :where(html:not([data-touch])) .primary:hover:not(:disabled){background:var(--action)}
+  :where(html:not([data-touch])) .primary:hover{filter:brightness(1.08)}
+}
+
 .actions>button,summary{width:44px;height:44px;justify-content:center;padding:0;border:none;border-radius:50%}
 .actions>button{background:transparent}#account{position:relative}.menu{position:absolute;right:0;top:52px;padding:10px;width:min(250px,90vw);border:1px solid var(--edge);border-radius:16px;background:var(--field);box-shadow:0 12px 45px #06142655}
 .menu button{background:transparent;border:0;width:100%;justify-content:start}.menu strong{display:block;color:var(--muted);padding:10px 14px;overflow-wrap:anywhere}
@@ -47,8 +55,12 @@ output{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background
 a{color:var(--action)}
 #categories{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:940px;margin:0 auto 18px}
 #categories button{border:1px solid transparent;background:transparent;color:var(--muted)}
-#categories button:hover{background:var(--tint)}
-#categories button[aria-current=page]{background:var(--tint);border-color:var(--edge);color:var(--ink)}
+@media (min-width:651px) and (hover:hover) and (pointer:fine){
+  :where(html:not([data-touch])) #categories button:hover{background:var(--tint)}
+  
+  :where(html:not([data-touch])) #categories button[aria-current=page]{background:var(--tint);border-color:var(--edge);color:var(--ink)}
+}
+
 #count{font-size:.94rem}#gallery:empty{margin:0}#library{background:linear-gradient(180deg,var(--tint),transparent 220px),var(--panel)}
 article button{min-width:44px}
 @media(max-width:900px){.brand span{display:none}header{grid-template-columns:1fr minmax(0,1.8fr) 1fr}}
@@ -233,7 +245,7 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
   #gallery article{position:relative;width:100%;min-height:0;padding:0;border:none;border-radius:11px;aspect-ratio:1}
   #gallery article img{margin:0;width:100%;height:100%;object-fit:cover}
   #gallery article>:not(img,.mobileTile){display:none}
-  #gallery .mobileTile,#gallery .mobileTile:hover{
+  #gallery .mobileTile{
     position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:end;
     background:transparent;padding:7px;margin:0;border:0
   }
@@ -261,3 +273,10 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 #viewerTools{position:absolute;right:12px;top:calc(52px + max(8px,env(safe-area-inset-top)));max-width:85%;background:var(--field);border:1px solid var(--edge);padding:12px;border-radius:14px;box-shadow:0 6px 26px #07152680}
 #viewerName{display:block;overflow-wrap:anywhere;margin-bottom:10px}
 #viewerDelete{width:100%;color:var(--danger)}
+
+/* Touch taps should leave no paint behind. Keyboard navigation retains focus rings. */
+@media (max-width:650px), (hover:none), (any-pointer:coarse){
+  *{-webkit-tap-highlight-color:transparent}
+  html[data-touch] :is(button,summary,input,select,#gallery):focus,
+  html[data-touch] .themeSwitch input:focus+span{outline:none!important}
+}

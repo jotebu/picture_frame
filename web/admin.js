@@ -1,5 +1,9 @@
 const uiVersion=new URL(document.currentScript.src).searchParams.get('v')
 const $=id=>document.getElementById(id)
+document.addEventListener('pointerdown',event=>{
+  document.documentElement.toggleAttribute('data-touch',event.pointerType==='touch'||event.pointerType==='pen')
+},true)
+document.addEventListener('keydown',()=>document.documentElement.removeAttribute('data-touch'),true)
 let updating=false, localUpdateMessage='', fanDirty=false, deviceBusy=false
 let token=sessionStorage.token, model, role, timer, stamp
 function notice(message) {
