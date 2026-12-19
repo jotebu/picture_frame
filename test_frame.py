@@ -121,6 +121,29 @@ class FrameTests(unittest.TestCase):
             self.assertTrue(put(enabled=True).json()["enabled"])
             self.assertEqual(app.remote_config()["key"], key)
 
+    def test_web_app(self):
+        page = self.client.get("/").text
+        url = "/assets/frame.svg?variant="
+        self.assertIn('rel="manifest" href="' + url + 'manifest"', page)
+        self.assertIn('href="' + url + '180"', page)
+        response = self.client.get(url + "manifest")
+        self.assertEqual(response.headers["content-type"], "application/manifest+json")
+        manifest = response.json()
+        self.assertEqual(manifest["start_url"], "/")
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["display_override"][0], "fullscreen")
+        icons = {icon["src"]: int(icon["sizes"].split("x")[0]) for icon in manifest["icons"]}
+        self.assertEqual(icons, {url+"192":192, url+"512":512, url+"maskable":512})
+        icons[url+"180"] = 180
+        for src, size in icons.items():
+            reply = self.client.get(src)
+            self.assertEqual(reply.headers["content-type"], "image/png")
+            with Image.open(io.BytesIO(reply.content)) as image:
+                self.assertEqual(image.size, (size, size))
+                self.assertIsNotNone(image.getbbox())
+                self.assertGreater(len(set(image.resize((16,16)).getdata())), 4)
+        self.assertEqual(self.client.get(url+"4096").status_code, 404)
+
     def test_ui_version(self):
         page = self.client.get("/")
         self.assertIn("/assets/admin.js?v=" + app.VERSION, page.text)

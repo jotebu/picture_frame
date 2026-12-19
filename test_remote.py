@@ -21,6 +21,12 @@ class Policy(unittest.TestCase):
                              ("PUT", "/settings"), ("DELETE", "/image/demo.png")):
             link.validate(request(method, path))
 
+    def test_public_app_resources(self):
+        for variant in ("manifest", "180", "192", "512", "maskable"):
+            meta = request("GET", "/assets/frame.svg?variant=" + variant)
+            meta["token"] = ""
+            self.assertEqual(link.validate(meta), "/assets/frame.svg")
+
     def test_denied(self):
         for path in ("/remote", "/show", "/state", "/hdmi", "/boot-status", "/image/p.jpg",
                      "//host", "/preview/%2E%2E", "/preview/%2fshow", "/image/a%5cb"):

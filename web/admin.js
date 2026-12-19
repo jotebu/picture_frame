@@ -503,7 +503,7 @@ $('newuser').onsubmit=run(async()=>{
 run(async()=>{
   showSetup((await api('/setup')).required)
   if(token) await refresh(true)
-})()
+})().finally(()=>document.documentElement.classList.add('appReady'))
 setInterval(()=>{if(!updating && token && role && !document.hidden) refresh().catch(()=>{})},7000)
 
 let wifiState, querying=false

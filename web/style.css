@@ -296,3 +296,25 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 @media (max-width:570px){
   .metrics,.devicePair,.grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Home-screen launch. No media or account content is cached for the splash. */
+@media (display-mode:standalone), (display-mode:fullscreen){
+  html:not(.appReady) body::after{
+    content:'';position:fixed;inset:0;z-index:50;pointer-events:none;
+    background:radial-gradient(ellipse at center,#263d58,#101b28);
+    background-image:url('/assets/frame.svg'),radial-gradient(ellipse at center,#263d58,#101b28);
+    background-position:center;background-repeat:no-repeat;background-size:min(36vw,30vh,180px) auto,cover;
+    animation:releaseSplash 0s 3s forwards
+  }
+  @keyframes releaseSplash{to{visibility:hidden}}
+}
+@media (max-width:650px), (pointer:coarse), (display-mode:standalone), (display-mode:fullscreen){
+  body{
+    padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
+      env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)
+  }
+  #library:has(#panel:not([hidden])) #dropZone{right:calc(5vw + env(safe-area-inset-right,0px))}
+  #viewer[open]{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  #viewerTools{right:max(12px,env(safe-area-inset-right))}
+  output{bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+}

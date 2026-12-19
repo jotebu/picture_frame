@@ -1,4 +1,5 @@
 """picture_frame – single-worker LAN service."""
+from functools import lru_cache
 import hashlib
 import hmac
 import json
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 
@@ -287,8 +288,54 @@ def show():
     return FileResponse(ROOT / "web/show.html")
 
 
+# Keep these variants on the existing public logo path supported by WSS 1.0.1.
+APP_ICONS = {"180": 180, "192": 192, "512": 512, "maskable": 512}
+
+
+@lru_cache(maxsize=1)
+def icon_source():
+    # Use the Pi desktop's SVG loader in its own process, outside the web worker.
+    render = """
+import gi, sys
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+logo = GdkPixbuf.Pixbuf.new_from_file_at_scale(sys.argv[1], 1024, 1024, True)
+sys.stdout.buffer.write(logo.save_to_bufferv("png", [], [])[1])
+"""
+    return subprocess.run(["/usr/bin/python3", "-I", "-c", render, str(ROOT / "web/frame.svg")],
+                          check=True, stdout=subprocess.PIPE, timeout=12).stdout
+
+
+@lru_cache(maxsize=4)
+def app_icon(variant):
+    from io import BytesIO
+    size = APP_ICONS[variant]
+    canvas = Image.new("RGB", (size, size), "#d5efff")
+    with Image.open(BytesIO(icon_source())) as source:
+        art = source.convert("RGBA")
+    side = round(size * (0.62 if variant == "maskable" else 0.79))
+    art.thumbnail((side, side), Image.Resampling.LANCZOS)
+    canvas.paste(art, ((size - art.width) // 2, (size - art.height) // 2), art)
+    result = BytesIO()
+    canvas.save(result, "PNG")
+    return result.getvalue()
+
+
 @app.get("/assets/{name}")
-def assets(name: str):
+def assets(name: str, variant: str = ""):
+    if name == "frame.svg" and variant:
+        if variant == "manifest":
+            icons = [{"src": "/assets/frame.svg?variant=" + key, "sizes": f"{size}x{size}",
+                      "type": "image/png", "purpose": "maskable" if key == "maskable" else "any"}
+                     for key, size in APP_ICONS.items() if key != "180"]
+            manifest = dict(id="/", name="Bilderrahmen", short_name="Bilderrahmen", lang="de",
+                            start_url="/", scope="/", display="standalone", icons=icons,
+                            display_override=["fullscreen", "standalone"],
+                            background_color="#101b28", theme_color="#101b28")
+            return Response(json.dumps(manifest), media_type="application/manifest+json")
+        if variant not in APP_ICONS:
+            raise HTTPException(404)
+        return Response(app_icon(variant), media_type="image/png")
     if name not in ("admin.js", "show.js", "style.css", "logo.css", "frame.svg", "boot.png"):
         raise HTTPException(404)
     return FileResponse(ROOT / "web" / name)

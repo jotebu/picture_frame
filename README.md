@@ -1,6 +1,18 @@
-# picture_frame · 1.4.4
+# picture_frame · 1.5.0
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## Als Web-App installieren
+
+Nach dem Update die HTTPS-Adresse des Dashboards öffnen. Die lokale HTTP-IP bleibt für den Browserzugriff verfügbar.
+
+- iPhone oder iPad in Safari über **Teilen → Zu Home-Bildschirm hinzufügen** und, sofern angeboten, **Als Web-App öffnen** aktivieren.
+- Android in Chrome über **⋮ → Zum Startbildschirm hinzufügen → Installieren**. Für den App-Modus die Installation wählen, sofern auch eine einfache Verknüpfung angeboten wird.
+- Anschließend über das neue Symbol **Bilderrahmen** starten. Beim ersten Start ist eventuell eine neue Anmeldung nötig. Bereits bestehende einfache Lesezeichen ggf. ersetzen.
+
+Das Manifest bevorzugt Vollbild und verwendet sonst den eigenständigen App-Modus. Systemleisten sind geräteabhängig. Updates laufen weiter über **Einstellungen → Gerät**. Die Verwaltung benötigt eine Verbindung zum Pi. Kein Service Worker speichert Dashboard, Anmeldedaten oder Medien offline. Die HDMI-Diashow bleibt unabhängig davon.
+
+Manifest und App-Symbole verwenden feste Varianten der Logo-Adresse und funktionieren mit WSS 1.0.1. Die PNG-Symbole entstehen aus dem mitgelieferten SVG über den SVG-Lader des Raspberry Pi OS Desktops. Falls der Update-Test wegen fehlender Grafikpakete fehlschlägt, einmal `sudo apt-get install python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common` ausführen und das Update wiederholen.
 
 ## Mediathek am Smartphone
 
