@@ -93,8 +93,9 @@
 <div class="grid">
 <label>Gruppenname und Login<input id="groupName" maxlength="40" autocomplete="off" required></label>
 <label>Passwort<input type="password" id="groupPassword" minlength="12" maxlength="100" autocomplete="new-password"></label>
-<label>Logo<input type="file" id="groupLogo" accept=".jpg,.jpeg,.png,.webp"></label>
-<label>Logo-Position<select id="groupPosition" required></select></label>
+<div><label>Logo (optional)<input type="file" id="groupLogo" accept=".jpg,.jpeg,.png,.webp"></label>
+<label id="groupRemoveRow" hidden><input type="checkbox" id="groupRemove">Gruppenlogo entfernen</label></div>
+<label id="groupPositionRow" hidden>Logo-Position<select id="groupPosition"></select></label>
 </div>
 <div class="row"><button type="button" id="cancelGroup">Abbrechen</button><button class="primary">Speichern</button></div>
 </form>

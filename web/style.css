@@ -347,3 +347,8 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
   .groupRow button{padding:6px 10px}
   #collections h2{font-size:1.15rem}
 }
+
+#groupRemoveRow{display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer}
+#groupRemove{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--action)}
+.groupRow.noLogo strong{grid-column:1/3}
+@media(max-width:520px){.groupRow.noLogo strong{grid-column:1/-1}}

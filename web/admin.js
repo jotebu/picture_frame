@@ -383,12 +383,23 @@ function positions(select,selected,event=false){
   }
   if([...select.options].some(option=>option.value===selected)) select.value=selected
 }
+function groupLogoControls(){
+  const existing=!!model.folders[editing]?.logo
+  $('groupRemoveRow').hidden=!existing
+  if(!existing) $('groupRemove').checked=false
+  const removing=$('groupRemove').checked
+  $('groupLogo').disabled=removing
+  $('groupPositionRow').hidden=removing || !(existing || $('groupLogo').files.length)
+}
+$('groupLogo').onchange=groupLogoControls
+$('groupRemove').onchange=groupLogoControls
 function editGroup(key){
   cancelGroup()
   editing=key
   const group=model.folders[key]
   $('groupName').value=group?.name||''
-  $('groupLogo').required=$('groupPassword').required=!group
+  $('groupPassword').required=!group
+  groupLogoControls()
   $('groupPassword').placeholder=group?'Unverändert':'Mindestens 12 Zeichen'
   positions($('groupPosition'),group?.corner)
   $('groupEdit').hidden=false
@@ -397,8 +408,8 @@ function editGroup(key){
 $('addGroup').onclick=()=>editGroup('new')
 $('cancelGroup').onclick=cancelGroup
 $('groupEdit').onsubmit=run(async()=>{
-  const header={name:$('groupName').value.trim(),password:$('groupPassword').value}
-  const logo=$('groupLogo').files[0]
+  const header={name:$('groupName').value.trim(),password:$('groupPassword').value,removeLogo:$('groupRemove').checked}
+  const logo=header.removeLogo?null:$('groupLogo').files[0]
   const payload=new File([JSON.stringify(header)+'\n',logo||''],'group.bin',{type:'application/octet-stream'})
   if(payload.size>8*1024*1024) throw Error('Logo zu groß (maximal 8 MiB inkl. Gruppendaten)')
   await api('/logo?folder='+editing+'&corner='+$('groupPosition').value,'PUT',payload)
@@ -423,17 +434,19 @@ function renderFolders(data){
     folderHash=hash
     clearGroups()
     $('folderSelect').replaceChildren()
-    const groups=Object.entries(data.folders).filter(([,meta])=>meta.logo)
+    const groups=Object.entries(data.folders).filter(([,meta])=>meta.group)
     $('addGroup').disabled=groups.length>=6
     for(const [key,meta] of Object.entries(data.folders)){
       $('folderSelect').add(new Option(meta.name,key))
-      if(!meta.logo) continue
+      if(!meta.group) continue
       const row=document.createElement('div')
       row.className='groupRow'
       const name=document.createElement('strong'), icon=new Image()
       name.textContent=meta.name
       icon.alt=''
-      row.append(icon,name,button('Bearbeiten','Gruppe bearbeiten',()=>editGroup(key)),
+      if(meta.logo) row.append(icon)
+      else row.classList.add('noLogo')
+      row.append(name,button('Bearbeiten','Gruppe bearbeiten',()=>editGroup(key)),
         button('Löschen','Gruppe entfernen',async()=>{
           if(!confirm('Gruppe „'+meta.name+'“ und Login löschen? Die Medien werden lokal archiviert.')) return
           await api('/logo?folder='+key,'DELETE')
@@ -442,6 +455,7 @@ function renderFolders(data){
           await refresh()
         }))
       $('groupList').append(row)
+      if(!meta.logo) continue
       api('/logo?folder='+key).then(blob=>{
         if(!row.isConnected) return
         const url=URL.createObjectURL(blob)
@@ -450,7 +464,7 @@ function renderFolders(data){
       }).catch(()=>{})
     }
     positions($('eventPosition'),$('eventPosition').value,true)
-    if(editing) positions($('groupPosition'),$('groupPosition').value)
+    if(editing){positions($('groupPosition'),$('groupPosition').value);groupLogoControls()}
   }
   $('folderSelect').value=folder
 }

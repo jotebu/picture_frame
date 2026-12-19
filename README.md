@@ -1,4 +1,4 @@
-# picture_frame · 1.6.0
+# picture_frame · 1.6.1
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -20,7 +20,7 @@ Die HTTPS-Web-App bietet **30 Tage angemeldet bleiben**. Auf dem eigenen Gerät 
 ### Ordner
 
 - **Allgemein** enthält die bisherigen Medien. Bestehende Upload-Konten laden nur hier hoch.
-- **Einstellungen → Ordner → + Gruppe** legt bis zu sechs Gruppen an. Gruppenname und Login sind identisch (1–40 Zeichen, auch Umlaute und Leerzeichen). Passwort mit 12–100 Zeichen und Logo (PNG, JPEG oder WebP) auswählen. **Bearbeiten** erlaubt Umbenennen, Logo- und Positionswechsel sowie ein neues Kennwort. Leere Datei- und Passwortfelder behalten die bisherigen Werte. Das Löschen entfernt Konto und Gruppe aus der Wiedergabe. Die Dateien bleiben im geschützten Verzeichnis `/var/lib/picture-frame/archiv` und belegen weiter Speicherplatz.
+- **Einstellungen → Ordner → + Gruppe** legt bis zu sechs Gruppen an. Gruppenname und Login sind identisch (1–40 Zeichen, auch Umlaute und Leerzeichen). Ein Passwort mit 12–100 Zeichen vergeben. Das Gruppenlogo (PNG, JPEG oder WebP) ist optional. Ohne Gruppenlogo bleibt nur das vorhandene Hauptlogo sichtbar. **Bearbeiten** erlaubt Umbenennen, Logo- und Positionswechsel sowie ein neues Kennwort. Leere Datei- und Passwortfelder behalten die bisherigen Werte. Zum Entfernen **Gruppenlogo entfernen** auswählen und speichern. Das Löschen entfernt Konto und Gruppe aus der Wiedergabe. Die Dateien bleiben im geschützten Verzeichnis `/var/lib/picture-frame/archiv` und belegen weiter Speicherplatz.
 - **Mediathek** bietet Admins die Ordnerauswahl. Ein Gruppenkonto sieht nur den eigenen Ordner und darf dort hochladen und löschen. Für eine gleichnamige Datei zuerst die alte löschen. Admins können die Reihenfolge am Desktop ändern.
 - **Event** wird einmal pro Durchlauf als zusammenhängende Folge an einer zufälligen Stelle eingefügt. Die Reihenfolge entspricht der Mediathek (neue Einträge nach Dateiname). Eventname und Position unter **Ordner** speichern. Ein leerer Titel blendet den Text aus.
 - **Ankündigungen** nimmt auch unverschlüsselte PDFs bis 40 MiB und 50 Seiten an. Jede PDF-Seite wird beim Upload lokal in ein Bild umgewandelt und in Seitenfolge vollständig angezeigt. Die Vorschau zeigt Seite 1. Anzeigedauer pro Foto oder PDF-Seite separat von 1 bis 86400 Sekunden, voreingestellt 20. Videos spielen wie in den anderen Ordnern bis zum Ende.

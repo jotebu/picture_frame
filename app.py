@@ -140,7 +140,7 @@ def folders():
     result = {key: {"name": name} for key, name in FIXED.items()}
     for name, rec in accounts().items():
         if rec["role"] == "group":
-            result[rec["folder"]] = {"name": name, "corner": rec["corner"], "logo": rec["logo"]}
+            result[rec["folder"]] = {"name": name, "group": True, "corner": rec["corner"], "logo": rec.get("logo")}
     return result
 
 
@@ -338,7 +338,7 @@ def playlist():
                     meta.update(text=cfg["event_name"], corner=position(cfg["event_position"], result["logo"]))
                 elif folder == "notices":
                     meta.update(seconds=cfg["announcement_seconds"])
-                else:
+                elif info.get("logo"):
                     meta.update(logo=info["logo"], corner=position(info["corner"], result["logo"]))
                 count = len(list(pages(revision).glob("*.jpg"))) if name.lower().endswith(".pdf") else 1
                 for page in range(1, count+1):
@@ -1166,7 +1166,7 @@ def read_logo(slot: LogoSlot | None = None, folder: str = ""):
             if folder in FIXED:
                 raise HTTPException(404)
             meta = folders().get(folder)
-            if not meta:
+            if not meta or not meta.get("logo"):
                 raise HTTPException(404)
             return FileResponse(directory(folder) / (".logo-" + meta["logo"] + ".png"), media_type="image/png")
         path = logo_path(slot or logo_config()["slot"])
@@ -1210,13 +1210,9 @@ def edit_group(request, folder, corner, payload):
         admin(request)
         users = accounts()
         groups = {r["folder"]: n for n,r in users.items() if r["role"] == "group"}
-        if position(corner, logo_info()) != corner:
-            raise HTTPException(409, "Diese Ecke ist für das Hauptlogo belegt")
         new = folder == "new"
         if new and len(groups) >= 6:
             raise HTTPException(409, "Maximal sechs Gruppen")
-        if new and not logo:
-            raise HTTPException(400, "Bitte ein Logo auswählen")
         if not new and folder not in groups:
             raise HTTPException(404, "Gruppe nicht gefunden")
         old = groups.get(folder)
@@ -1225,6 +1221,11 @@ def edit_group(request, folder, corner, payload):
         if new:
             folder = secrets.token_hex(12)
         record = {} if new else dict(users[old])
+        remove_logo = data.get("removeLogo") is True
+        if remove_logo and logo:
+            raise HTTPException(400, "Logo entweder ersetzen oder entfernen")
+        if (logo or (record.get("logo") and not remove_logo)) and position(corner, logo_info()) != corner:
+            raise HTTPException(409, "Diese Ecke ist für das Hauptlogo belegt")
         if new or password:
             record.update(account(Login(username=name,password=password), "group"))
         if password or name != old:
@@ -1242,6 +1243,8 @@ def edit_group(request, folder, corner, payload):
         elif name != old:
             before.rename(dest)
         old_logo = record.get("logo")
+        if remove_logo:
+            record.pop("logo", None)
         asset = None
         try:
             if logo:
@@ -1263,7 +1266,7 @@ def edit_group(request, folder, corner, payload):
             raise
         if old and (password or name != old):
             revoke_sessions(old)
-        if logo and old_logo:
+        if (logo or remove_logo) and old_logo:
             (dest / (".logo-" + old_logo + ".png")).unlink(missing_ok=True)
         return {"folder":folder}
 

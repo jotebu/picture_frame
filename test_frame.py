@@ -169,6 +169,38 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(login(proof()).status_code,401)
         self.assertEqual(self.client.get("/me",headers={"x-frame": first.json()["token"]}).status_code,401)
 
+    def test_optional_group_logo(self):
+        buf = io.BytesIO()
+        Image.new("RGB",(32,32),"orange").save(buf,"PNG")
+        png = buf.getvalue()
+        def edit(key, logo=b"", remove=False):
+            body = dict(name="Ohne Logo", password="group-test-password" if key=="new" else "", removeLogo=remove)
+            corner = app.position("tl", app.logo_info())
+            result = self.client.put("/logo?folder="+key+"&corner="+corner, headers=self.auth,
+                                     content=app.json.dumps(body).encode()+b"\n"+logo)
+            result.raise_for_status()
+            return result.json()["folder"]
+        key = edit("new")
+        url = "/logo?folder="+key
+        try:
+            meta = self.client.get("/manage",headers=self.auth).json()["folders"][key]
+            self.assertTrue(meta["group"])
+            self.assertIsNone(meta["logo"])
+            self.assertEqual(self.client.get(url,headers=self.auth).status_code,404)
+            self.client.put("/image/test.png?folder="+key,headers=self.auth,content=png).raise_for_status()
+            def item():
+                return next(m for m in app.playlist()["items"].values() if m["folder"]==key)
+            self.assertNotIn("logo",item())
+            edit(key,png)
+            revision = item()["logo"]
+            edit(key)
+            self.assertEqual(item()["logo"],revision)
+            edit(key,remove=True)
+            self.assertNotIn("logo",item())
+            self.assertEqual(self.client.get(url,headers=self.auth).status_code,404)
+        finally:
+            self.client.delete(url,headers=self.auth).raise_for_status()
+
     def test_z_group_access(self):
         buf = io.BytesIO()
         Image.new("RGB",(32,32),"orange").save(buf,"PNG")

@@ -143,6 +143,9 @@ async function verifyFolders(source){
     doc,Media,async()=>({ok:true,json:async()=>state}),{timeout(){}},{now:()=>clock},()=>{})
   await tick()
   if(extra.hidden || extra.dataset.corner!=='bl' || !extra.lastChild.src.includes('folder=abc')) throw Error('group logo')
+  items.g={folder:'abc',name:'test.jpg',page:1}
+  await tick()
+  if(!extra.hidden || extra.lastChild || !stage.lastChild.media.src.includes('test.jpg')) throw Error('optional group logo')
   settings.order=['e1','e2']
   await tick()
   if(extra.textContent!=='Sommerfest'||extra.dataset.corner!=='bc'||!stage.lastChild.media.src.includes('one.jpg')) throw Error('event start')
