@@ -48,7 +48,6 @@ with sync_playwright() as pw:
                 select.hidden = false
                 select.add(new Option('Bärengruppe mit einem langen Namen', 'test'))
                 document.getElementById('count').textContent = '135 Medien'
-                document.getElementById('groupEdit').hidden = false
                 document.getElementById('groupList').innerHTML = '<div class="groupRow"><img><strong>Schmetterlingsgruppe</strong><button>Bearbeiten</button><button>Löschen</button></div>'
                 document.getElementById('remoteServer').textContent = 'a'.repeat(90)
             }""")
@@ -116,21 +115,25 @@ with sync_playwright() as pw:
         page = browser.new_page()
         page.set_content(html)
         admin = (web / "admin.js").read_text()
+        page.add_style_tag(content=css)
+        page.set_viewport_size({"width":320,"height":620})
         groups = admin[admin.index("let folder="):admin.index("function programFields")]
         logs = admin[admin.index("let logBusy="):admin.index("setInterval(refreshLog")]
         page.evaluate("""async () => {
             const $=id=>document.getElementById(id)
             const token='abc',role='admin', model={folders:{}}, calls=[]
             const api=async(url,method,file)=>{
+              if(!method) return new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15"/></svg>'],{type:'image/svg+xml'})
               calls.push([url,JSON.parse((await file.text()).split(String.fromCharCode(10))[0])])
               return {folder:'fox'}
             }
-            const refresh=async()=>{model.folders.fox={name:'Füchse',corner:'br',logo:'1'}}
+            const refresh=async()=>{model.folders.fox={name:'Füchse',corner:'br',logo:calls.at(-1)[1].removeLogo?null:'1'}}
             """ + groups + logs + """
             $('eventAlpha').value='72'
             $('eventAlpha').dispatchEvent(new Event('input'))
             if($('eventAlphaValue').textContent!=='72 %') throw Error('event slider')
             $('addGroup').click()
+            if(!$('groupDialog').open || !$('groupPreview').hidden || !$('groupRemove').hidden) throw Error('new group')
             $('groupName').value='Füchse'
             $('groupName').dispatchEvent(new Event('change'))
             await groupSession.chain
@@ -139,6 +142,21 @@ with sync_playwright() as pw:
             await groupSession.chain
             if(calls.length!==2 || calls[0][1].name!=='Füchse' ||
               calls[1][0]!=='/logo?folder=fox&corner=bl') throw Error('autosave')
+            cancelGroup()
+            editGroup('fox')
+            await Promise.resolve()
+            await $('groupPreview').decode()
+            const box=$('groupDialog')
+            if(!box.open || box.scrollWidth>box.clientWidth+1 || !$('groupPreview').naturalWidth ||
+               $('groupChange').title!=='Bild ändern' || $('groupRemove').hidden) throw Error('group artwork')
+            const confirm=window.confirm
+            window.confirm=()=>true
+            $('groupRemove').click()
+            window.confirm=confirm
+            await groupSession.chain
+            if(!calls[2][1].removeLogo || !$('groupPreview').hidden || $('groupPickLabel').hidden) throw Error('remove artwork')
+            $('cancelGroup').click()
+            if(box.open || $('groupPreview').hasAttribute('src')) throw Error('close group')
             logHistory=[{id:1,mode:'Liste',status:'done',plan:[['n','Ankündigungen','Info.pdf',1,3]],
               events:[1,2,3].map(at=>({at,item:'n',duration:1200,kind:'show'}))}]
             drawLog()

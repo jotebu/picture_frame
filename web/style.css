@@ -327,15 +327,12 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 #mediaTools #refresh{padding:0;flex:0 0 44px;width:44px;height:44px}
 #panel #count{flex:1}
 #collections h2{font-size:1.28rem}
-#collections form{margin-top:22px;border-top:1px solid var(--edge);padding-top:20px}
-#collections .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin-block:12px}
 #groupList{margin-top:12px}
 .groupRow{display:grid;grid-template-columns:54px minmax(0,1fr) auto auto;gap:12px;align-items:center;border-top:1px solid var(--edge);padding:12px 0}
 .groupRow img{width:54px;height:46px;object-fit:contain;filter:drop-shadow(0 1px 2px rgb(0 0 0 / 16%))}
 .groupRow strong{overflow-wrap:anywhere}
 .groupRow button:last-child{color:var(--danger)}
 #programForm>label{margin:12px 0 18px;max-width:390px}
-#groupLogo{padding:8px}
 @media (max-width:650px),(max-width:960px) and (pointer:coarse){
   #library:has(#panel:not([hidden])):not([hidden]),
   #library:has(#panel:not([hidden]) #gallery>article){
@@ -350,7 +347,6 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
   #library:has(#panel[hidden]) #mediaHead{display:none}
   #panel #count{font-size:.87rem;flex:1 1 32%}
   #library #gallery:empty{padding:0}
-  #collections .grid{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:520px){
   .groupRow{grid-template-columns:54px minmax(0,1fr) auto;gap:6px}
@@ -360,8 +356,6 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
   #collections h2{font-size:1.15rem}
 }
 
-#groupRemoveRow{display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer}
-#groupRemove{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--action)}
 .groupRow.noLogo strong{grid-column:1/3}
 @media(max-width:520px){.groupRow.noLogo strong{grid-column:1/-1}}
 
@@ -400,7 +394,7 @@ main:not([hidden]):has(#categories:not([hidden])){
   main:has(#categories:not([hidden])){padding-bottom:8px}
   #categories:not([hidden])~.surface:not([hidden]){padding:16px;border-radius:16px}
   #categories:not([hidden])~.surface h2{font-size:1.22rem}
-  #categories:not([hidden])~.surface :is(button,select,input:not([type=checkbox]),.remoteSwitch,#groupRemoveRow){
+  #categories:not([hidden])~.surface :is(button,select,input:not([type=checkbox]),.remoteSwitch){
     min-height:48px;touch-action:manipulation
   }
   #categories:not([hidden])~.surface :is(input,select){font-size:16px;text-overflow:ellipsis}
@@ -411,7 +405,7 @@ main:not([hidden]):has(#categories:not([hidden])){
   #categories:not([hidden])~.surface :is(.grid,.lineForm,.logo-layout)>*{min-width:0}
   #categories:not([hidden])~.surface :is(.grid,.lineForm,.logo-layout){grid-template-columns:minmax(0,1fr)}
   #categories:not([hidden])~.surface button.primary:not(#addGroup),#enableAP{width:100%;justify-content:center}
-  #branding .row button,#groupEdit .row button{flex:1 1 118px;justify-content:center}
+  #branding .row button{flex:1 1 118px;justify-content:center}
 }
 @media(max-height:500px){
   body:has(>main:not([hidden]) #categories:not([hidden]))>header{padding-block:3px}
@@ -492,3 +486,13 @@ header #pageTitle.groupTitle{
   #gallery article:has(.dragHandle) .mobileTile{align-items:flex-end}
   #library:has(#panel:not([hidden])) #dropZone{z-index:2}
 }
+
+#groupDialog{max-height:90dvh;overflow:auto}
+#groupHeading{font-size:1.28rem;margin:0 0 18px}
+#groupDialog input,#groupDialog select{width:100%;font-size:16px}
+.groupArtwork{display:flex;align-items:center;gap:8px;margin:18px 0}
+#groupPreview{width:min(112px,33vw);aspect-ratio:1;object-fit:contain;background:var(--tint);border-radius:16px;padding:6px;margin-right:auto}
+.groupArtwork button{min-width:44px;min-height:44px;padding:0 11px;justify-content:center}
+#groupRemove{color:var(--danger)}
+#groupEdit .row{margin-top:22px;border-top:1px solid var(--edge);padding-top:16px}
+#groupStatus{flex:1;min-width:0;overflow-wrap:anywhere}

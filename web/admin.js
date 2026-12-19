@@ -414,9 +414,11 @@ function clearGroups(){
   $('groupList').replaceChildren()
 }
 function cancelGroup(){
+  if(groupSession?.url) URL.revokeObjectURL(groupSession.url)
   groupSession=null
+  $('groupPreview').removeAttribute('src')
+  $('groupDialog').close()
   $('groupStatus').textContent=''
-  $('groupEdit').hidden=true
   $('groupEdit').reset()
   editing=''
 }
@@ -430,12 +432,36 @@ function positions(select,selected,event=false){
   if([...select.options].some(option=>option.value===selected)) select.value=selected
 }
 function groupLogoControls(){
-  const existing=!!model.folders[editing]?.logo
-  $('groupRemoveRow').hidden=!existing
-  if(!existing) $('groupRemove').checked=false
-  const removing=$('groupRemove').checked
-  $('groupLogo').disabled=removing
-  $('groupPositionRow').hidden=removing || !(existing || $('groupLogo').files.length)
+  const session=groupSession
+  if(!session) return
+  const file=$('groupLogo').files[0]
+  const source=session.remove?null:file||model.folders[editing]?.logo||null
+  $('groupRemove').hidden=$('groupPositionRow').hidden=$('groupPreview').hidden=!source
+  $('groupPickLabel').hidden=!!source
+  const action=source?'Bild ändern':'Logo hinzufügen'
+  $('groupChange').title=action
+  $('groupChange').setAttribute('aria-label',action)
+  if(session.source===source) return
+  session.source=source
+  if(session.url) URL.revokeObjectURL(session.url)
+  session.url=null
+  const img=$('groupPreview')
+  img.removeAttribute('src')
+  if(!source) return
+  const active=()=>session===groupSession && session.source===source
+  const show=blob=>{
+    if(active()){
+      session.url=URL.createObjectURL(blob)
+      img.src=session.url
+    }
+  }
+  if(file) show(file)
+  else api('/logo?folder='+editing).then(show).catch(()=>{
+    if(active()){
+      session.source=null
+      $('groupStatus').textContent='Logo nicht verfügbar'
+    }
+  })
 }
 let groupSession=null
 function editGroup(key){
@@ -446,15 +472,18 @@ function editGroup(key){
   $('groupName').value=group?.name||''
   groupLogoControls()
   positions($('groupPosition'),group?.corner)
-  $('groupEdit').hidden=false
+  $('groupHeading').textContent=group?'Gruppe bearbeiten':'Gruppe anlegen'
+  $('groupDialog').showModal()
   $('groupName').focus()
 }
 $('addGroup').onclick=()=>editGroup('new')
 $('cancelGroup').onclick=cancelGroup
+$('groupDialog').onkeydown=e=>e.stopPropagation()
+$('groupDialog').oncancel=e=>{e.preventDefault();$('groupName').blur();cancelGroup()}
 function saveGroup(){
   const session=groupSession
   if(!session) return
-  const name=$('groupName').value.trim(), removeLogo=$('groupRemove').checked
+  const name=$('groupName').value.trim(), removeLogo=!!session.remove
   const file=removeLogo?null:$('groupLogo').files[0]
   const corner=$('groupPosition').value
   if(!name){
@@ -473,21 +502,41 @@ function saveGroup(){
     if(logo) session.uploaded=logo
     if(groupSession===session){
       editing=result.folder
+      $('groupHeading').textContent='Gruppe bearbeiten'
       if(file && $('groupLogo').files[0]===file) $('groupLogo').value=''
     }
     await refresh()
     if(groupSession===session && revision===session.revision){
+      session.remove=false
       groupLogoControls()
       $('groupStatus').textContent='Gespeichert'
     }
   }).catch(error=>{
-    if(groupSession===session) $('groupStatus').textContent=error.message
+    if(groupSession===session && revision===session.revision){
+      session.remove=false
+      $('groupLogo').value=''
+      groupLogoControls()
+      $('groupStatus').textContent=error.message
+    }
     else if(session.token===token) notice(error.message)
   })
 }
 $('groupName').onchange=saveGroup
 $('groupName').oninput=()=>{$('groupStatus').textContent=''}
-$('groupLogo').onchange=$('groupRemove').onchange=()=>{groupLogoControls();saveGroup()}
+$('groupChange').onclick=()=>$('groupLogo').click()
+$('groupLogo').onchange=()=>{
+  if(!$('groupLogo').files.length) return
+  groupSession.remove=false
+  groupLogoControls()
+  saveGroup()
+}
+$('groupRemove').onclick=()=>{
+  if(!confirm('Gruppenlogo löschen?')) return
+  $('groupLogo').value=''
+  groupSession.remove=true
+  groupLogoControls()
+  saveGroup()
+}
 $('groupPosition').onchange=saveGroup
 $('groupEdit').onsubmit=e=>{e.preventDefault();$('groupName').blur()}
 function eventAlphaLabel(){
