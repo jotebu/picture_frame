@@ -1,0 +1,17 @@
+[Unit]
+Description=Bilderrahmen dashboard on IPv4 port 80
+After=nftables.service
+Before=picture-frame.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/picture-frame/current/deploy/http-port.sh
+ExecStop=-/usr/sbin/nft delete table ip frame_http
+CapabilityBoundingSet=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

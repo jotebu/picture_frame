@@ -1,6 +1,14 @@
-# picture_frame · 1.3.0
+# picture_frame · 1.3.1
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## Dashboard im normalen LAN und WLAN
+
+Ab 1.3.1 genügt bei Neuinstallationen die IPv4-Adresse oder der lokale Gerätename im Browser, z. B. `http://bilderrahmen.local`. Bisherige Links mit `:8080` bleiben gültig.
+
+Bei bestehenden Geräten zuerst das GitHub-Update installieren und danach einmal per SSH `sudo bash /opt/picture-frame/current/install-http.sh` ausführen. Das Update allein installiert keine neuen Systemdienste. Falls bereits ein Webserver auf Port 80 läuft, bricht die Einrichtung des Zusatzdienstes ab.
+
+Der Dienst `frame-http` richtet beim Booten eine eigene nftables-Tabelle für eingehendes IPv4-HTTP auf eth0 und wlan0 ein. Nur lokale Ziele werden an 8080 weitergereicht. Die Hotspot-Adresse 192.168.4.1 ist ausgenommen. Von einem zweiten Gerät mit `curl http://IP-DES-PI/health` testen. Auf dem Pi selbst bleibt der Test über 127.0.0.1:8080. Zum Abschalten `sudo systemctl disable --now frame-http` ausführen.
 
 ## Optionaler Fernzugriff für einen Bilderrahmen (ab 1.3.0)
 
@@ -74,7 +82,7 @@ bash install.sh
 
 Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Testdaten und richtet systemd, labwc und die lokale Speicherung ein. Den **Einrichtungscode** aus dem Terminal aufbewahren. Anschließend `sudo reboot` ausführen. Bis zur ersten Mediendatei bleibt das TV-Bild schwarz.
 
-1. Im selben Netz `http://bilderrahmen.local:8080` oder `http://IP-DES-PI:8080` öffnen. Den tatsächlichen Namen zeigt die Installation, die IP liefert `hostname -I`.
+1. Im selben Netz `http://bilderrahmen.local` oder `http://IP-DES-PI` öffnen. Den tatsächlichen Namen zeigt die Installation, die IP liefert `hostname -I`.
 2. Einrichtungscode, frei gewählten Admin-Namen und Passwort eingeben. Den Code kann man vor der Einrichtung mit `sudo cat /var/lib/picture-frame/setup-code` nachlesen. Nach erfolgreicher Anlage wird er gelöscht.
 3. Benutzernamen bestehen aus 2 bis 32 Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich. Mit Buchstabe oder Ziffer beginnen. Passwortlänge 12 bis 100 Zeichen.
 4. Dateien auf die gestrichelte Fläche ziehen oder diese zur Dateiauswahl antippen. Die Uploads laufen nacheinander. Videos werden anschließend automatisch vorbereitet.
@@ -85,7 +93,7 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 
 Nach dem Login öffnet sich die Mediathek direkt. Einzelne oder mehrere Fotos und Videos auf die gestrichelte Fläche ziehen und loslassen. Der Upload startet sofort. Alternativ die Fläche anklicken oder antippen und Dateien auswählen. Über das Zahnrad oben rechts gelangt der Admin zu Anzeige, Logo, Netzwerk, Benutzer und Gerät. Das Haus führt zur Mediathek zurück. Unter Gerät erscheinen CPU-Temperatur und Lüfterdrehzahl, sofern die Sensoren verfügbar sind. Die Lüfterregelung bleibt beim Betriebssystem. Upload-Konten gelangen direkt zum Dateiupload. Im Kontomenü oben rechts wählen alle Benutzer Dunkel, Hell oder Auto. Auto folgt der Systemeinstellung. Die Auswahl wird im jeweiligen Browser gespeichert. Unter „Passwort ändern“ das bisherige Passwort und zweimal das neue eingeben. Danach nur das betroffene Konto neu anmelden.
 
-**Upgrade von 0.3.0** Für die Kurzadresse im Hotspot einmal im ursprünglichen Klon `git pull --ff-only && sudo bash install.sh` ausführen. Das bereits eingerichtete Hotspot-Passwort bleibt erhalten. Das Dashboard-Update allein aktualisiert nur die Webanwendung. Im Hotspot leitet der WLAN-Dienst HTTP auf Port 80 an 8080 weiter, ausschließlich für wlan0 und 192.168.4.1. Die alte Adresse mit Port 8080 funktioniert weiter. Im normalen Standortnetz bleibt es bei Port 8080.
+**Upgrade von 0.3.0** Für die Kurzadresse im Hotspot einmal im ursprünglichen Klon `git pull --ff-only && sudo bash install.sh` ausführen. Das bereits eingerichtete Hotspot-Passwort bleibt erhalten. Das Dashboard-Update allein aktualisiert nur die Webanwendung. Im Hotspot leitet der WLAN-Dienst HTTP auf Port 80 an 8080 weiter, ausschließlich für wlan0 und 192.168.4.1. Die alte Adresse mit Port 8080 funktioniert weiter.
 
 ### Logo auf dem Fernseher
 

@@ -352,7 +352,7 @@ async function wifiRefresh() {
     if(role!=='admin') return
     wifiState=s
     $('wifiStatus').textContent=[s.hotspot?'Einrichtungsmodus':s.ssid?'WLAN verbunden':'WLAN getrennt',
-      s.ssid, s.signal==null?'':s.signal+' %', s.ip.join(', '), 'Gerät · '+model.hostname+'.local:8080',
+      s.ssid, s.signal==null?'':s.signal+' %', s.ip.join(', '), 'Gerät · '+model.hostname+'.local',
       'Adressen · '+s.addresses.join(', ')].filter(Boolean).join('  ·  ')
     $('wifiMessage').textContent=s.message
     $('enableAP').disabled=s.hotspot
@@ -379,7 +379,7 @@ async function wifiRefresh() {
 async function wifiSend(action,data={}) {
   const hints={
     scan:'Während der Suche wird der Hotspot kurz getrennt. Danach erneut mit Bilderrahmen-Setup verbinden.',
-    connect:'Bei Erfolg mit dem Ziel-WLAN verbinden und http://'+model.hostname+'.local:8080 öffnen. Bei Fehler kommt der Hotspot zurück.',
+    connect:'Bei Erfolg mit dem Ziel-WLAN verbinden und http://'+model.hostname+'.local öffnen. Bei Fehler kommt der Hotspot zurück.',
     forget:'Dieses Profil löschen? Beim Entfernen der aktiven Verbindung startet der Hotspot.',
     hotspot:'Standort-WLAN trennen und Bilderrahmen-Setup starten?',
     key:'Hotspot-Passwort ändern? Bei aktivem Hotspot anschließend neu verbinden.'
