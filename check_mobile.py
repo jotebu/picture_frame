@@ -23,7 +23,7 @@ def check(page, name, width):
 with sync_playwright() as pw:
     for engine in (pw.chromium, pw.webkit):
         browser = engine.launch()
-        for width in (320, 360, 375, 390, 430, 844):
+        for width in (320, 360, 375, 390, 430, 844, 1280):
             page = browser.new_page(viewport={"width": width, "height": 390 if width == 844 else 844},
                                     is_mobile=True, has_touch=True)
             page.set_content(html)
@@ -60,5 +60,29 @@ with sync_playwright() as pw:
                     assert picker and icon and picker["x"]+picker["width"] <= icon["x"]+1
                     assert abs(picker["y"]-icon["y"]) <= 3
                     assert page.locator("#gallery").bounding_box()["y"] >= icon["y"]+icon["height"]-1
+                else:
+                    assert page.locator("#settingsPage").is_visible() == (width <= 960)
+                    if section == "network":
+                        scan = page.locator("#scan").bounding_box()
+                        wlan = page.locator("#visibleNetworks").bounding_box()
+                        assert scan["width"] >= 44 and scan["x"] >= wlan["x"] + wlan["width"] - 1
+                        assert abs(scan["y"] - wlan["y"]) <= 2
+                    assert page.evaluate("""id => {
+                        const panel = document.getElementById(id)
+                        const nav = document.getElementById('settingsPage').offsetWidth ?
+                            document.getElementById('settingsPage') : document.getElementById('categories')
+                        const before = nav.getBoundingClientRect().top
+                        const extra = document.createElement('div')
+                        extra.style.height = '2000px'
+                        panel.append(extra)
+                        panel.scrollTop = 500
+                        const ok = panel.scrollTop > 0 && panel.clientHeight > 80 &&
+                            panel.scrollWidth <= panel.clientWidth + 1 &&
+                            document.documentElement.scrollHeight <= innerHeight + 1 &&
+                            nav.getBoundingClientRect().top === before && window.scrollY === 0
+                        extra.remove()
+                        panel.scrollTop = 0
+                        return ok
+                    }""", section), (width, section)
             page.close()
         browser.close()

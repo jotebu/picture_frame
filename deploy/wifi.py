@@ -51,8 +51,10 @@ def profiles():
         if (meta["type"] != WIFI or wifi.get("mode", "infrastructure") != "infrastructure"
                 or meta.get("interface-name", IFACE) != IFACE or not wifi.get("ssid")):
             continue
+        if meta.get("id") != "Frame-" + str(meta["uuid"])[:8]:
+            continue  # Leave profiles provisioned outside the dashboard alone.
         name = bytes(wifi["ssid"]).decode("utf-8", "replace")
-        result[str(meta["uuid"])] = (name, con)
+        result[str(meta["uuid"])] = (name, con, path)
     return result
 
 
@@ -162,28 +164,33 @@ table inet frame_setup {
 
 def validate(cmd):
     if not isinstance(cmd, dict) or cmd.get("action") not in (
-            "status", "scan", "connect", "forget", "use", "hotspot", "key"):
+            "status", "scan", "connect", "hotspot"):
         raise ValueError("Unbekannte Aktion")
     action = cmd["action"]
-    if action in ("forget", "use") and cmd.get("uuid", "") not in profiles():
-        raise ValueError("WLAN-Profil nicht gefunden")
     if action == "connect":
         name = cmd.get("ssid", "")
         if (not isinstance(name, str) or not 1 <= len(name.encode()) <= 32
                 or re.search(r"[\x00-\x1f]", name) or name == AP):
             raise ValueError("Ungültiger WLAN-Name")
-    if action in ("connect", "key"):
         key = cmd.get("password", "")
-        minimum = 12 if action == "key" else 8
+        minimum = 8
         if not isinstance(key, str) or not re.fullmatch(r"[ -~]{%d,63}" % minimum, key):
             raise ValueError(f"Passwort mit {minimum} bis 63 druckbaren ASCII-Zeichen erforderlich")
 
 
-def write_key(value):
-    tmp = KEY.with_suffix(".new")
-    tmp.write_text(value + "\n")
-    tmp.chmod(0o600)
-    tmp.replace(KEY)
+def keep_active(uid):
+    # Only prune after a verified, persistent connection on this adapter.
+    if not uid or uid == AP_ID:
+        return False
+    saved = profiles()
+    if uid not in saved or prop(saved[uid][2], ".Settings.Connection", "Unsaved"):
+        return False
+    for other, (_, profile, _) in saved.items():
+        if other != uid and other != AP_ID:
+            if active()[0] != uid:
+                return False
+            profile.Delete()
+    return True
 
 
 class Controller:
@@ -193,6 +200,7 @@ class Controller:
         self.message = ""
         self.retry = CLOCK() + 300
         self.guarded = None
+        self.checked = None
 
     def status(self):
         uid, name, signal = active()
@@ -200,7 +208,6 @@ class Controller:
         return dict(hotspot=uid == AP_ID, ssid=name, signal=signal, uuid=uid,
                     ip=[s.split("/")[0] for s in addresses],
                     addresses=subprocess.check_output(["hostname", "-I"], text=True).split(),
-                    saved=[{"uuid": k, "name": v[0]} for k, v in profiles().items()],
                     networks=self.networks, message=self.message)
 
     def hotspot(self):
@@ -224,6 +231,8 @@ class Controller:
 
     def tick(self):
         uid = active()[0]
+        if uid and uid != AP_ID and uid != self.checked:
+            self.clean(uid)
         if uid:
             if self.guarded != (uid == AP_ID):
                 guard(uid == AP_ID)
@@ -237,7 +246,7 @@ class Controller:
                     drop_ap()
                     self.search()
                     visible = dict(self.networks)
-                    for key, (name, _) in saved.items():
+                    for key, (name, _, _) in saved.items():
                         if name in visible:
                             try:
                                 up(key)
@@ -254,10 +263,15 @@ class Controller:
             if not active()[0]:
                 self.hotspot()
 
+    def clean(self, uid):
+        self.checked = None
+        try:
+            if keep_active(uid):
+                self.checked = uid
+        except Exception as error:
+            logging.warning("Profile cleanup deferred (%s)", type(error).__name__)
+
     def join(self, cmd):
-        if cmd["action"] == "use":
-            up(cmd["uuid"])
-            return
         uid, con = temporary(cmd["ssid"], cmd["password"], hidden=bool(cmd.get("hidden")))
         try:
             up(uid)
@@ -270,27 +284,14 @@ class Controller:
             con.Delete()
             raise
 
+        self.clean(uid)
+
     def execute(self, cmd):
         action = cmd["action"]
         previous = active()[0]
         self.message = ""
         try:
-            if action == "key":
-                old = KEY.read_text().rstrip("\n")
-                write_key(cmd["password"])
-                if previous == AP_ID:
-                    try:
-                        self.hotspot()
-                    except Exception:
-                        write_key(old)
-                        raise
-                self.message = "Hotspot-Passwort geändert."
-            elif action == "forget":
-                profiles()[cmd["uuid"]][1].Delete()
-                if previous == cmd["uuid"]:
-                    self.hotspot()
-                self.message = "WLAN-Profil entfernt."
-            elif action == "scan":
+            if action == "scan":
                 if previous == AP_ID:
                     drop_ap()
                 self.search()
@@ -312,6 +313,13 @@ class Controller:
             logging.warning("Wi-Fi action failed: %s (%s)", action, type(error).__name__)
             self.message = "Aktion fehlgeschlagen. WLAN-Name, Passwort und Empfang prüfen."
             self.deadline = CLOCK()
+            if action == "connect" and previous and previous != AP_ID:
+                try:
+                    up(previous)
+                    self.deadline = CLOCK() + 60
+                    return
+                except Exception:
+                    pass
             self.hotspot()
 
 

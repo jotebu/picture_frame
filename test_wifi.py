@@ -12,6 +12,7 @@ class WifiTests(unittest.TestCase):
             p = patch.object(w, name)
             setattr(self, name, p.start())
             self.addCleanup(p.stop)
+        self.profiles.return_value = {}
         self.CLOCK.return_value = 0
         self.active.return_value = ("", "", None)
         self.controller = w.Controller()
@@ -89,7 +90,38 @@ class WifiTests(unittest.TestCase):
             data = self.controller.status()
         self.assertTrue(data["hotspot"])
         self.assertEqual(data["ip"], ["192.168.4.1"])
-        self.assertEqual(data["saved"], [{"uuid":"abc", "name":"Test"}])
+        self.assertNotIn("saved", data)
+
+    def test_only_active_saved_network_survives(self):
+        old, new = Mock(), Mock()
+        self.profiles.return_value = {"old": ("Old", old, "/old"), "new": ("New", new, "/new")}
+        self.active.return_value = ("new", "New", 80)
+        with patch.object(w, "prop", return_value=True):
+            self.controller.tick()
+            old.Delete.assert_not_called()
+        with patch.object(w, "prop", return_value=False):
+            self.controller.tick()
+            self.controller.tick()
+        old.Delete.assert_called_once()
+        new.Delete.assert_not_called()
+
+    def test_failed_switch_restores_previous(self):
+        old, trial = Mock(), Mock()
+        self.profiles.return_value = {"old": ("Old", old, "/old")}
+        self.active.return_value = ("old", "Old", 60)
+        self.temporary.return_value = ("trial", trial)
+        self.up.side_effect = [RuntimeError(), None]
+        self.controller.execute(self.join)
+        self.up.assert_called_with("old")
+        old.Delete.assert_not_called()
+        trial.Delete.assert_called_once()
+        self.hotspot.assert_not_called()
+
+    def test_removed_actions(self):
+        self.profiles.return_value = {"old": ("Test", Mock())}
+        for action in ("use", "forget", "key"):
+            with self.assertRaises(ValueError):
+                w.validate(dict(self.join, action=action, uuid="old"))
 
     def test_setup_http_redirect(self):
         with patch.object(w.subprocess, "run") as call:

@@ -1,4 +1,4 @@
-# picture_frame · 1.6.4
+# picture_frame · 1.6.5
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -157,15 +157,17 @@ Die Vorschau zeigt die gewählte Position im Quer- oder Hochformat. **Logo speic
 
 ## WLAN am Standort ohne LAN
 
+**Upgrade auf 1.6.5** Nach dem Dashboard-Update einmal per SSH `sudo bash /opt/picture-frame/current/install-wifi.sh` ausführen. Achtung, der Dienst behält das aktive, über das Dashboard gespeicherte Standort-WLAN und entfernt weitere vom Bilderrahmen angelegte WLAN-Profile. Separat im Betriebssystem oder im Imager angelegte Profile bleiben unberührt. Ohne aktive WLAN-Verbindung wartet die Bereinigung bis zur erfolgreichen Verbindung. Vorher benötigte Zugangsdaten sichern. Der Setup-Hotspot bleibt separat.
+
 **Vor der Abfahrt** die Installation mit Internet abschließen. Beim Setup ein separates, zufälliges Passwort für den Hotspot wählen (12–63 druckbare ASCII-Zeichen). Es bleibt bei erneuter Installation erhalten. Alternativ liest `sudo bash install.sh --hotspot-key-stdin` die erste Zeile der Standardeingabe als Passwort und ersetzt einen vorhandenen Schlüssel. Das Passwort nur lokal bereitstellen. Falls abgefragt, das WLAN-Land passend zum Einsatzort angeben. Den Dashboard-Admin mit dem Einrichtungscode anlegen und die Medien aufspielen. Der Login hat ein eigenes Passwort.
 
 1. Gerät starten. NetworkManager verbindet sich mit bekannten WLANs. Bleibt wlan0 rund 60 Sekunden getrennt, startet der Pi nach einem Scan **Bilderrahmen-Setup** im 2,4-GHz-Band. Ein LAN-Kabel verhindert den Start nicht. Eine bestehende WLAN-Verbindung ohne Internet genügt für den normalen Betrieb.
 2. Handy mit **Bilderrahmen-Setup** verbinden. Die Meldung „Kein Internet“ akzeptieren und im WLAN bleiben. Im Browser [http://192.168.4.1](http://192.168.4.1) öffnen. Bei Problemen mobile Daten oder VPN vorübergehend ausschalten.
 3. Als Admin unter **Netzwerk** das Standort-WLAN auswählen, Passwort eingeben und **Verbinden und speichern** drücken. Auch manuelle Eingabe und versteckte SSIDs sind möglich. Unterstützt werden persönliche WPA2-PSK-Netze mit DHCPv4 und Passphrasen aus 8–63 druckbaren ASCII-Zeichen. Offene Netze, reine WPA3-SAE-Netze und Firmen-WLAN mit Benutzerzertifikat sind nicht vorgesehen.
-4. Der Hotspot verschwindet beim Wechsel. Nach erfolgreicher Verbindung das Smartphone ins Zielnetz wechseln, über den Hostnamen oder die neue IP anmelden. Bei einem Fehler bis zu ca. einer Minute warten, erneut mit dem Hotspot verbinden und Eingabe korrigieren. Das alte Profil bleibt erhalten. Bei wiederholter Einrichtung derselben SSID können mehrere Profile bestehen. Das aktive Profil ist gekennzeichnet.
-5. Die Netzliste stammt vom letzten Scan. **Netze suchen** unterbricht einen aktiven Hotspot kurz. Danach wieder verbinden. Ohne verbundene Geräte prüft der Pi im Hotspot-Modus alle fünf Minuten bei vorhandenen Profilen auf wieder erreichbare Netze. Für den Rückwechsel ist auch **Verbinden** beim gespeicherten Profil möglich.
+4. Der Hotspot verschwindet beim Wechsel. Nach erfolgreicher Verbindung das Smartphone ins Zielnetz wechseln, über den Hostnamen oder die neue IP anmelden. Bei einem Fehler zuerst das bisherige WLAN und anschließend den Setup-Hotspot prüfen. Das alte Profil bleibt erhalten. Ein neu verbundenes und gespeichertes WLAN ersetzt das alte. Bei einem fehlgeschlagenen Wechsel versucht der Pi zuerst, das vorige WLAN wiederherzustellen.
+5. Die Netzliste stammt vom letzten Scan. **Netze suchen** unterbricht einen aktiven Hotspot kurz. Danach wieder verbinden. Ohne verbundene Geräte prüft der Pi im Hotspot-Modus alle fünf Minuten bei vorhandenen Profilen auf wieder erreichbare Netze.
 
-**Netzwerk** zeigt Geräteadressen, WLAN-Signal und Profile. Nur der Admin kann Profile anlegen, auswählen, löschen, den Hotspot starten oder dessen Passwort ändern. Löschen eines aktiven Profils startet den Hotspot. Beim Wechsel des Hotspot-Passworts das Handy mit dem neuen Passwort verbinden. Bei vergessenem Schlüssel am Pi mit `sudo cat /etc/picture-frame/hotspot.key` nachsehen. Keine Schlüssel in Screenshots oder Fehlerberichte aufnehmen.
+**Netzwerk** zeigt Geräteadressen und WLAN-Signal. Nur Admins können das Standort-WLAN wechseln oder den Hotspot starten. Das Hotspot-Passwort bleibt im Dashboard unveränderlich. Bei vergessenem Schlüssel am Pi mit `sudo cat /etc/picture-frame/hotspot.key` nachsehen. Keine Schlüssel in Screenshots oder Fehlerberichte aufnehmen.
 
 **Technik und Grenzen** Der unabhängige Dienst `frame-wifi` steuert NetworkManager auf wlan0. Er sperrt im Setup-Modus Weiterleitung über wlan0 per nftables und verwendet die eigene Tabelle inet frame_setup. Das Setup-Netz 192.168.4.0/24 darf sich nicht mit einem gleichzeitig angeschlossenen LAN überschneiden. Der Pi stellt kein Internet-Gateway bereit. Das Dashboard nutzt HTTP, auch für die Übermittlung der WLAN-Daten. Nur im eigenen geschützten Setup-WLAN oder in vertrauenswürdigen Netzen verwenden. Am Standort muss die Kommunikation zwischen Smartphone und Pi im WLAN erlaubt sein.
 

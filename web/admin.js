@@ -95,6 +95,7 @@ function exit() {
   localUpdateMessage=''
   $('gear').classList.remove('hasUpdate')
   $('systemTab').classList.remove('hasUpdate')
+  $('mobileNav').classList.remove('hasUpdate')
   $('account').hidden=true
   $('account').open=false
   $('homeButton').hidden=true
@@ -109,10 +110,10 @@ function exit() {
   wifiState=null
   clearBrand()
   $('joinWifi').reset()
-  $('changeKey').reset()
+
   $('remoteForm').reset()
   remoteDirty=false
-  $('profiles').replaceChildren()
+
   $('newuser').reset()
   sessionStorage.removeItem('token')
   if(groupLogin) chooseLogin(false)
@@ -756,31 +757,20 @@ async function wifiRefresh() {
       for(const [name,strength] of s.networks) list.add(new Option(name+' · '+strength+' %',name))
       list.dataset.last=JSON.stringify(s.networks)
     }
-    $('profiles').replaceChildren()
-    if(!s.saved.length) $('profiles').textContent='Keine Profile gespeichert'
-    for(const entry of s.saved) {
-      const row=document.createElement('p')
-      row.className='row'
-      const active=entry.uuid===s.uuid
-      row.textContent=entry.name+(active?' · verbunden':'')
-      row.append(button('Verbinden','Profil verwenden',()=>wifiSend('use',{uuid:entry.uuid}),active),
-        button('Entfernen','Profil löschen',()=>wifiSend('forget',{uuid:entry.uuid})))
-      $('profiles').append(row)
-    }
   } catch(e) { $('wifiStatus').textContent=e.message }
   finally {querying=false}
 }
 async function wifiSend(action,data={}) {
   const hints={
     scan:'Während der Suche wird der Hotspot kurz getrennt. Danach erneut mit Bilderrahmen-Setup verbinden.',
-    connect:'Bei Erfolg mit dem Ziel-WLAN verbinden und http://'+model.hostname+'.local öffnen. Bei Fehler kommt der Hotspot zurück.',
-    forget:'Dieses Profil löschen? Beim Entfernen der aktiven Verbindung startet der Hotspot.',
+    connect:'Nach erfolgreicher Verbindung ersetzt dieses WLAN das bisherige. Bei Erfolg mit dem Ziel-WLAN verbinden und http://'+model.hostname+'.local öffnen. Bei Fehler kommt der Hotspot zurück.',
+
     hotspot:'Standort-WLAN trennen und Bilderrahmen-Setup starten?',
-    key:'Hotspot-Passwort ändern? Bei aktivem Hotspot anschließend neu verbinden.'
+
   }
   if((action!=='scan'||wifiState?.hotspot) && !confirm(hints[action]||hints.connect)) return
   await api('/wifi/'+action,'POST',data)
-  $('wifiKey').value=$('apKey').value=''
+  $('wifiKey').value=''
   $('wifiMessage').textContent='Auftrag angenommen. '+(hints[action]||hints.connect)
   notice('WLAN-Auftrag angenommen')
   setTimeout(wifiRefresh,4500)
@@ -790,7 +780,7 @@ $('visibleNetworks').onchange=e=>{$('ssid').value=e.target.value}
 $('scan').onclick=run(()=>wifiSend('scan'))
 $('enableAP').onclick=run(()=>wifiSend('hotspot'))
 $('joinWifi').onsubmit=run(()=>wifiSend('connect',{ssid:$('ssid').value,password:$('wifiKey').value,hidden:$('hiddenWifi').value==='yes'}))
-$('changeKey').onsubmit=run(()=>wifiSend('key',{password:$('apKey').value}))
+
 setInterval(wifiRefresh,12000)
 
 let remoteDirty=false,remoteSaving=false
@@ -840,6 +830,10 @@ $('remoteForm').onsubmit=run(async()=>{
 })
 
 const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',collections:'Gruppen',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
+for(const tab of $('categories').children) {
+  $('settingsPage').add(new Option(tab.textContent,tab.dataset.page))
+}
+$('settingsPage').onchange=e=>{location.hash=e.target.value}
 function showPage(){
   if(!role) return
   const hash=location.hash.slice(1)
@@ -851,6 +845,10 @@ function showPage(){
   $('homeButton').hidden=library
   $('gear').hidden=!library||role!=='admin'
   $('categories').hidden=library
+  if(!library){
+    $('settingsPage').value=page
+    $(page).scrollTop=0
+  }
   for (const tab of $('categories').children) tab.setAttribute('aria-current',tab.dataset.page===page?'page':'false')
   $('pageTitle').textContent=role==='admin'?(library?'Mediathek':'Einstellungen'):role==='group'?$('identity').textContent:'Medien hochladen'
   document.title=titles[page]+' · Bilderrahmen'
@@ -979,7 +977,7 @@ $('removeLogo').onclick=run(async()=>{
 
 function renderRelease(info){
   const available=!!info?.newer
-  for(const id of ['gear','systemTab']) $(id).classList.toggle('hasUpdate',available)
+  for(const id of ['gear','systemTab','mobileNav']) $(id).classList.toggle('hasUpdate',available)
   $('gear').title=available?'Einstellungen · Update verfügbar':'Einstellungen'
   $('systemTab').setAttribute('aria-label',available?'Gerät · Update verfügbar':'Gerät')
   $('versionCheck').classList.toggle('available',available)

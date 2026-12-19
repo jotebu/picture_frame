@@ -47,7 +47,7 @@ article img{display:block;width:calc(100% + 24px);margin:0 -12px 12px;aspect-rat
 article strong,article small{display:block;margin:10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 article button{padding:7px 12px;margin-right:5px}article button:last-child{float:right;color:var(--danger);margin:0;font-size:14px}
 #network form,#members form{border-top:1px solid var(--edge);padding-top:20px;margin-top:20px}
-#profiles .row,#users .row{padding:10px 0;border-bottom:1px solid var(--edge)}
+#users .row{padding:10px 0;border-bottom:1px solid var(--edge)}
 #system button,#changeKey button{margin-top:8px}#wifiMessage{color:var(--action)}
 .rangeValue{display:inline;margin-left:.3em;color:var(--action);font-variant-numeric:tabular-nums;white-space:nowrap}
 output{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--base);padding:14px 22px;border-radius:12px;width:max-content;max-width:92vw;overflow-wrap:anywhere;z-index:4}
@@ -370,3 +370,54 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 #loginMode button[aria-pressed=true]{background:var(--action);color:var(--inverse)}
 #programForm{border-top:1px solid var(--edge);margin-top:22px;padding-top:18px}
 #programForm h2{font-size:1.28rem}
+
+/* Keep the header and section picker outside the active scroll area. */
+#mobileNav{display:none}
+body:has(>main:not([hidden]) #categories:not([hidden])){
+  display:grid;grid-template: auto minmax(0,1fr) / 100%;
+  height:100vh;height:100dvh;min-height:0;overflow:hidden
+}
+body:has(>main:not([hidden]) #categories:not([hidden]))>header{width:100%}
+main:not([hidden]):has(#categories:not([hidden])){
+  display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);
+  min-height:0;margin-block:0
+}
+#categories:not([hidden])~.surface:not([hidden]){
+  width:100%;min-height:0;max-height:100%;margin:0 auto;align-self:start;
+  overflow:auto;overscroll-behavior:contain;scroll-padding-block:16px;overflow-wrap:anywhere
+}
+.wifiPicker{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:8px}
+#visibleNetworks,#scan{height:48px;margin:0;min-width:0;width:100%;text-overflow:ellipsis}
+#scan{padding:0;justify-content:center}
+.setupBox{margin-top:20px;padding-top:18px;border-top:1px solid var(--edge)}
+.setupBox p{margin-bottom:0}
+@media (max-width:720px),(max-width:960px) and (pointer:coarse){
+  #categories{display:none}
+  #categories:not([hidden])+#mobileNav{display:block;width:100%;margin-bottom:10px}
+  #settingsPage{width:100%;height:48px;margin:0;font-size:16px;font-weight:600;border-radius:14px}
+  #mobileNav.hasUpdate::after{right:32px;top:17px}
+  #categories:not([hidden])~footer{display:none}
+  main:has(#categories:not([hidden])){padding-bottom:8px}
+  #categories:not([hidden])~.surface:not([hidden]){padding:16px;border-radius:16px}
+  #categories:not([hidden])~.surface h2{font-size:1.22rem}
+  #categories:not([hidden])~.surface :is(button,select,input:not([type=checkbox]),.remoteSwitch,#groupRemoveRow){
+    min-height:48px;touch-action:manipulation
+  }
+  #categories:not([hidden])~.surface :is(input,select){font-size:16px;text-overflow:ellipsis}
+  #settings input[type=range]{padding:0;touch-action:pan-y;accent-color:var(--action)}
+  #settings .rangeValue{float:right;font-variant-numeric:tabular-nums}
+  #categories:not([hidden])~.surface .grid{gap:14px;margin-block:16px}
+  #categories:not([hidden])~.surface :is(input,select,button){min-width:0;max-width:100%}
+  #categories:not([hidden])~.surface :is(.grid,.lineForm,.logo-layout)>*{min-width:0}
+  #categories:not([hidden])~.surface :is(.grid,.lineForm,.logo-layout){grid-template-columns:minmax(0,1fr)}
+  #categories:not([hidden])~.surface button.primary:not(#addGroup),#enableAP{width:100%;justify-content:center}
+  #branding .row button,#groupEdit .row button{flex:1 1 118px;justify-content:center}
+  #settings>button.primary{position:sticky;bottom:0;box-shadow:0 0 0 6px var(--panel)}
+  #categories:not([hidden])~#settings:not([hidden]){scroll-padding-bottom:84px}
+}
+@media(max-height:500px){
+  body:has(>main:not([hidden]) #categories:not([hidden]))>header{padding-block:3px}
+  #categories:not([hidden])~footer{display:none}
+  #categories:not([hidden])+#mobileNav,#categories{margin-bottom:5px}
+  #settings>button.primary{position:static;box-shadow:none}
+}

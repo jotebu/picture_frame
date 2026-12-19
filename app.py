@@ -1163,7 +1163,6 @@ def system(action: str, data: Login, request: Request):
 class WifiRequest(BaseModel):
     ssid: str = ""
     password: str = ""
-    uuid: str = ""
     hidden: bool = False
 
 
@@ -1183,11 +1182,13 @@ def wifi_call(payload):
 
 @app.get("/wifi", dependencies=[Depends(admin)])
 def wifi_status():
-    return wifi_call({"action": "status"})
+    status = wifi_call({"action": "status"})
+    status.pop("saved", None)  # Older system service during an upgrade.
+    return status
 
 
 @app.post("/wifi/{action}", dependencies=[Depends(admin)])
-def wifi_action(action: Literal["scan", "connect", "forget", "use", "hotspot", "key"], data: WifiRequest):
+def wifi_action(action: Literal["scan", "connect", "hotspot"], data: WifiRequest):
     return wifi_call(dict(action=action, **data.dict()))
 
 

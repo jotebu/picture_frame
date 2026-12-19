@@ -21,7 +21,7 @@ ASSETS = {"/", "/health", "/setup", "/assets/admin.js", "/assets/style.css",
           "/assets/logo.css", "/assets/frame.svg"}
 DASHBOARD = {
     "GET": r"/(me|manage|device|wifi|logo|preview/[^/]+)",
-    "POST": r"/(logout|me/password|users|system/(update|reboot|hostname)|wifi/(scan|use|key|connect|forget|hotspot))",
+    "POST": r"/(logout|me/password|users|system/(update|reboot|hostname)|wifi/(scan|connect|hotspot))",
     "PUT": r"/(settings|image/[^/]+|logo|device/fan/(quiet|standard|performance))",
     "PATCH": r"/users/[^/]+",
     "DELETE": r"/(logo|users/[^/]+|image/[^/]+)",
