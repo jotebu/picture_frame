@@ -77,7 +77,7 @@ function round(order,items,randomize){
   for(let i=0;i<total;i++){
     const target=(i+.5)*count/total
     // Keep distinct slots wherever possible, including on very short lists.
-    const minSlot=media.length>=total-1?i:0
+    const minSlot=i ? (media.length>=total-1?pos+1:0) : (docs[0].includes(current)?1:0)
     const maxSlot=media.length>=total-1?media.length-(total-1-i):media.length
     while(pos<maxSlot && (pos<minSlot || shown+media[pos].length/2<=target)){
       shown+=media[pos].length

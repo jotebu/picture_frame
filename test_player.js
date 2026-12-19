@@ -229,6 +229,12 @@ function verifyMix(){
     const notices=round(['p1','p2'],items,shuffle)
     if(notices.join()!=='p1,p2,p1,p2,p1,p2') throw Error('only notices')
   }
+  const longEvent=Object.fromEntries(Array.from({length:15},(_,i)=>['event'+i,{folder:'event'}]))
+  longEvent.n={folder:'notices',name:'notice'}
+  for(let i=0;i<100;i++){
+    const plan=round(['a','b','c','d','f',...Object.keys(longEvent)],longEvent,true)
+    if(plan.some((id,i)=>id==='n' && plan[i+1]==='n')) throw Error('adjacent notices around a long event')
+  }
   const s=playback({seconds:10,motion:true,fit:'cover'},items.p1)
   if(s.seconds!==25 || s.motion || s.fit!=='contain') throw Error('PDF presentation')
 }
