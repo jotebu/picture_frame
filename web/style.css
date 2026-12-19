@@ -497,5 +497,5 @@ header #pageTitle.groupTitle{
 #groupPreview{width:min(112px,33vw);aspect-ratio:1;object-fit:contain;background:var(--tint);border-radius:16px;padding:6px;margin-right:auto}
 .groupArtwork button{min-width:44px;min-height:44px;padding:0 11px;justify-content:center}
 #groupRemove{color:var(--danger)}
-#groupEdit .row{margin-top:22px;border-top:1px solid var(--edge);padding-top:16px}
+#groupEdit .row{margin-top:22px;padding-top:16px}
 #groupStatus{flex:1;min-width:0;overflow-wrap:anywhere}
