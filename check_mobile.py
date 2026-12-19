@@ -62,6 +62,10 @@ with sync_playwright() as pw:
                     document.querySelector('#pageTitle').textContent = library ? 'Mediathek' : 'Einstellungen'
                 }""", section)
                 check(page, section, width)
+                if section == "settings":
+                    panel_width = page.locator("#settings").bounding_box()["width"]
+                if section == "collections":
+                    assert page.locator("#collections").bounding_box()["width"] == panel_width, width
                 if section == "protocol":
                     page.evaluate("""() => {
                         const li=document.createElement('li')

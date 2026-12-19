@@ -326,7 +326,6 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 #folderSelect{width:clamp(170px,24vw,270px);margin:0;min-width:0;text-overflow:ellipsis}
 #mediaTools #refresh{padding:0;flex:0 0 44px;width:44px;height:44px}
 #panel #count{flex:1}
-#collections{max-width:840px}
 #collections h2{font-size:1.28rem}
 #collections form{margin-top:22px;border-top:1px solid var(--edge);padding-top:20px}
 #collections .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin-block:12px}
