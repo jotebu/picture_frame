@@ -234,6 +234,8 @@ with sync_playwright() as pw:
                     style.backgroundClip === 'padding-box' && button.querySelector('svg')?.clientWidth === 17
             }""")
             assert page.locator('#deleteMarked').bounding_box()['x'] > page.locator('#libraryBar').bounding_box()['x']
+            assert page.locator('#gallery article button:not(.mobileTile,.dragHandle)').count()==0
+            assert page.locator('#viewerDelete,#viewerMore').count()==0
             assert page.locator('.dragHandle').count()==2
             assert page.locator('.dragHandle').first.evaluate("b=>getComputedStyle(b).touchAction==='none'")
             grip = page.locator('.dragHandle').first if width<600 else page.locator('#gallery img').first

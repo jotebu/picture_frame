@@ -199,10 +199,6 @@ const stage=$('viewerStage'), track=$('viewerTrack')
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const slides=new Map()
 let viewed='', swipeStart=null, offset=0, sliding=null
-function viewerTools(open){
-  $('viewerTools').hidden=!open
-  $('viewerMore').setAttribute('aria-expanded',String(open))
-}
 function discardSlide(name){
   const slide=slides.get(name)
   slides.delete(name)
@@ -240,7 +236,7 @@ function resetPhoto(clear=true){
   track.style.transform=translate(0)
   if(clear) for(const name of slides.keys()) discardSlide(name)
   swipeStart=null
-  viewerTools(false)
+
 }
 function closeViewer(){
   if(viewer.open) viewer.close()
@@ -288,23 +284,14 @@ function stepMedia(delta){
 $('viewerClose').onclick=closeViewer
 viewer.oncancel=e=>{e.preventDefault();closeViewer()}
 phone.addEventListener('change',closeViewer)
-$('viewerMore').onclick=()=>viewerTools($('viewerTools').hidden)
 $('viewerPrev').onclick=()=>stepMedia(-1)
 $('viewerNext').onclick=()=>stepMedia(1)
 $('viewerUpload').onclick=()=>{closeViewer();$('dropZone').click()}
-$('viewerDelete').onclick=run(async()=>{
-  const name=viewed
-  if(!name || !confirm(name+' dauerhaft löschen?')) return
-  closeViewer()
-  await api('/image/'+encodeURIComponent(name)+'?folder='+model.folder,'DELETE')
-  await refresh()
-})
 viewer.onkeydown=e=>{
   e.stopPropagation()
   if(e.key==='ArrowLeft') stepMedia(-1)
   if(e.key==='ArrowRight') stepMedia(1)
 }
-stage.onclick=()=>viewerTools(false)
 stage.ontouchstart=e=>{
   if(sliding) return
   if(e.touches.length!==1 || window.visualViewport?.scale>1.01){
@@ -321,7 +308,7 @@ stage.ontouchmove=e=>{
     if(Math.max(Math.abs(dx),Math.abs(dy))<6) return
     if(Math.abs(dy)>=Math.abs(dx)){swipeStart=null;return}
     swipeStart.horizontal=true
-    viewerTools(false)
+
   }
   if(reduceMotion.matches) return
   const raw=100*dx/swipeStart.width
@@ -829,12 +816,6 @@ async function refresh(full=false) {
     const label=document.createElement('small')
     label.textContent=/[.]pdf$/i.test(name)?'PDF':({ready:'▶ Video',pending:'Wird vorbereitet …',error:'Konvertierung fehlgeschlagen'})[data.videos[name]]||'Foto'
     card.append(img,caption,label)
-    const deleteOne=button('Löschen','Datei löschen',async()=>{
-        if(confirm(name+' dauerhaft löschen?')) {
-          await api('/image/'+encodeURIComponent(name)+'?folder='+model.folder,'DELETE')
-          await refresh()
-        }
-      })
     const tile=button('',name,()=>showMedia(name))
     tile.className='mobileTile'
     tile.setAttribute('aria-label','Vorschau öffnen · '+name)
@@ -847,7 +828,6 @@ async function refresh(full=false) {
     selectMedia(card,name,data)
     if(data.folder==='event' && ['admin','upload'].includes(role)) eventDrag(card,img,data,i)
     card.insertBefore(tile,caption)
-    card.append(deleteOne)
     $('gallery').append(card)
     if (!['pending','error'].includes(data.videos[name])) observer.observe(img)
   })
