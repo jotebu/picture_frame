@@ -202,6 +202,12 @@ with sync_playwright() as pw:
                 """ + button + bulk + "function draw(){" + render + "draw()}")
             check(page, "event gallery", width)
             assert page.locator('#deleteMarked').is_visible()
+            assert page.locator('#deleteMarked').evaluate("""button => {
+                const style = getComputedStyle(button)
+                return button.offsetWidth === 44 && button.offsetHeight === 44 &&
+                    button.clientWidth === 30 && button.clientHeight === 30 &&
+                    style.backgroundClip === 'padding-box'
+            }""")
             assert page.locator('#deleteMarked').bounding_box()['x'] > page.locator('#libraryBar').bounding_box()['x']
             assert page.locator('.dragHandle').count()==2
             assert page.locator('.dragHandle').first.evaluate("b=>getComputedStyle(b).touchAction==='none'")
