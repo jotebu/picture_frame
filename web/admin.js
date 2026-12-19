@@ -10,6 +10,7 @@ function notice(message) {
   timer=setTimeout(()=>box.hidden=true,6000)
 }
 function exit() {
+  closeViewer()
   token=''
   role=''
   stamp=null
@@ -71,6 +72,91 @@ const run=fn=>async e=>{
   e?.preventDefault()
   try {await fn(e)} catch(err){notice(err.message)}
 }
+const viewer=$('viewer')
+const phone=matchMedia('(max-width: 650px), (max-width: 960px) and (pointer: coarse)')
+let viewed='', previewUrl='', previewSequence=0, swipeStart=null
+function viewerTools(open){
+  $('viewerTools').hidden=!open
+  $('viewerMore').setAttribute('aria-expanded',String(open))
+}
+function resetPhoto(){
+  previewSequence++
+  $('viewerPhoto').removeAttribute('src')
+  $('viewerPhoto').alt=''
+  if(previewUrl) URL.revokeObjectURL(previewUrl)
+  previewUrl=''
+  swipeStart=null
+  viewerTools(false)
+}
+function closeViewer(){
+  if(viewer.open) viewer.close()
+  resetPhoto()
+  viewed=''
+  $('viewerName').textContent=''
+}
+function showMedia(name){
+  const order=model?.settings.order || []
+  const i=order.indexOf(name)
+  if(!phone.matches || role!=='admin' || i<0) return closeViewer()
+  resetPhoto()
+  viewed=name
+  const sequence=previewSequence
+  $('viewerName').textContent=name
+  $('viewerCount').textContent=(i+1)+' / '+order.length
+  $('viewerPrev').disabled=i===0
+  $('viewerNext').disabled=i===order.length-1
+  if(!viewer.open) viewer.showModal()
+  const state=model.videos[name]
+  const status=$('viewerStatus')
+  status.textContent=state==='pending'?'Video wird vorbereitet …':
+    state==='error'?'Konvertierung fehlgeschlagen':'Wird geladen …'
+  if(state==='pending'||state==='error') return
+  api('/preview/'+encodeURIComponent(name)+'?large=true').then(blob=>{
+    if(sequence!==previewSequence) return
+    const photo=$('viewerPhoto')
+    photo.onload=()=>{if(sequence===previewSequence) status.textContent=state?'▶ Videovorschau':''}
+    photo.onerror=()=>{if(sequence===previewSequence) status.textContent='Keine Vorschau'}
+    photo.alt=name
+    photo.src=previewUrl=URL.createObjectURL(blob)
+  }).catch(()=>{if(sequence===previewSequence) status.textContent='Keine Vorschau'})
+}
+function stepMedia(delta){
+  if(!viewer.open) return
+  const order=model.settings.order
+  const name=order[order.indexOf(viewed)+delta]
+  if(name) showMedia(name)
+}
+$('viewerClose').onclick=closeViewer
+viewer.oncancel=e=>{e.preventDefault();closeViewer()}
+phone.addEventListener('change',closeViewer)
+$('viewerMore').onclick=()=>viewerTools($('viewerTools').hidden)
+$('viewerPrev').onclick=()=>stepMedia(-1)
+$('viewerNext').onclick=()=>stepMedia(1)
+$('viewerUpload').onclick=()=>{closeViewer();$('dropZone').click()}
+$('viewerDelete').onclick=run(async()=>{
+  const name=viewed
+  if(!name || !confirm(name+' dauerhaft löschen?')) return
+  closeViewer()
+  await api('/image/'+encodeURIComponent(name),'DELETE')
+  await refresh()
+})
+viewer.onkeydown=e=>{
+  e.stopPropagation()
+  if(e.key==='ArrowLeft') stepMedia(-1)
+  if(e.key==='ArrowRight') stepMedia(1)
+}
+const stage=$('viewerStage')
+stage.onclick=()=>viewerTools(false)
+stage.ontouchstart=e=>{swipeStart=e.touches.length===1?e.touches[0]:null}
+stage.ontouchcancel=()=>{swipeStart=null}
+stage.ontouchend=e=>{
+  if(!swipeStart) return
+  const dx=e.changedTouches[0].clientX-swipeStart.clientX
+  const dy=e.changedTouches[0].clientY-swipeStart.clientY
+  swipeStart=null
+  if(Math.abs(dx)>=45 && Math.abs(dx)>Math.abs(dy)*1.5) stepMedia(dx<0?1:-1)
+}
+
 const observer=new IntersectionObserver(entries=>{
   for (const {target:img,isIntersecting} of entries) if (isIntersecting) {
     observer.unobserve(img)
@@ -179,6 +265,7 @@ async function refresh(full=false) {
   const hash=JSON.stringify([order,data.images,data.videos])
   if (hash===stamp) return
   stamp=hash
+  if(viewer.open) showMedia(viewed)
   observer.disconnect()
   const scrollTop=$('gallery').scrollTop
   $('gallery').replaceChildren()
@@ -207,6 +294,16 @@ async function refresh(full=false) {
           await refresh()
         }
       }))
+    const tile=button('',name,()=>showMedia(name))
+    tile.className='mobileTile'
+    tile.setAttribute('aria-label','Vorschau öffnen · '+name)
+    const state=data.videos[name]
+    if(state){
+      const badge=document.createElement('span')
+      badge.textContent=({ready:'▶',pending:'In Arbeit',error:'Fehler'})[state]
+      tile.append(badge)
+    }
+    card.insertBefore(tile,caption)
     $('gallery').append(card)
     if (!['pending','error'].includes(data.videos[name])) observer.observe(img)
   })
@@ -253,7 +350,7 @@ async function uploadFiles(files){
   if(!files.length) return notice('Bitte einzelne Dateien auswählen.')
   const session=token, errors=[], added=new Set()
   const extensions=$('files').accept.split(',')
-  zone.disabled=true
+  $('viewerUpload').disabled=zone.disabled=true
   try {
     for(const [i,file] of files.entries()){
       if(session!==token) return
@@ -274,7 +371,7 @@ async function uploadFiles(files){
     if(errors.length) alert(errors.join('\n'))
     else notice(added.size?'Upload abgeschlossen':'Keine Dateien hochgeladen')
   } catch(err){notice(err.message)}
-  finally {zone.disabled=false}
+  finally {$('viewerUpload').disabled=zone.disabled=false}
 }
 function backgroundControls(){
   for(const key of ['blur','dim','feather']){
@@ -452,6 +549,7 @@ function showPage(){
   const page=role==='admin'?(Object.hasOwn(titles,hash)?hash:'library'):'library'
   for(const name of Object.keys(titles)) $(name).hidden=name!==page
   $('account').open=false
+  closeViewer()
   const library=page==='library'
   $('homeButton').hidden=library
   $('gear').hidden=!library||role!=='admin'

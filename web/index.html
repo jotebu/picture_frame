@@ -36,6 +36,17 @@
 </form></dialog>
 <form id="login"><h2 id="heading">Anmelden</h2><label id="first" hidden>Einrichtungscode vom Pi<input id="code" autocomplete="off"></label>
 <label>Benutzername<input id="username" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary" id="submitLogin">Anmelden</button></form>
+<dialog id="viewer" aria-label="Medienvorschau">
+  <div class="row"><button id="viewerClose" aria-label="Schließen" autofocus>✕</button>
+    <strong id="viewerCount" aria-live="polite"></strong>
+    <button id="viewerMore" aria-label="Aktionen" aria-expanded="false" aria-controls="viewerTools">•••</button></div>
+  <div id="viewerStage"><img id="viewerPhoto" alt=""><span id="viewerStatus" role="status"></span></div>
+  <div id="viewerTools" hidden><strong id="viewerName"></strong>
+    <button id="viewerDelete">Löschen</button></div>
+  <div class="row"><button id="viewerPrev" aria-label="Zurück">‹</button>
+    <button class="primary" id="viewerUpload">+ Hochladen</button>
+    <button id="viewerNext" aria-label="Weiter">›</button></div>
+</dialog>
 <main hidden>
 <nav id="categories" aria-label="Einstellungen" hidden>
 <button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button id="systemTab" data-page="system">Gerät</button>
@@ -43,13 +54,13 @@
 <section id="library" hidden class="surface">
 <div class="row"><div><h2 id="mediaTitle">Fotos und Videos</h2><p id="uploadHint" hidden>Lade neue Dateien hoch. Bereits vorhandene Dateien bleiben erhalten.</p></div>
 <input id="files" type="file" accept=".jpeg,.jpg,.png,.webp,.mov,.mp4,.3gp,.m4v" multiple hidden></div>
-<button id="dropZone" type="button">
+<button id="dropZone" type="button" aria-label="Fotos und Videos hochladen">
 <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17a5 5 0 0 1-.7-9.9 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 17M12 21V10m-4 4 4-4 4 4"/></svg>
 <span><strong id="dropTitle">Fotos und Videos hier ablegen</strong><small>oder klicken, um Dateien auszuwählen</small></span>
 </button>
 <div class="librarySpace"><div class="row"><strong>Speicher</strong><span id="libraryPercent"></span></div>
 <progress id="libraryBar" max="100" aria-label="Speicherbelegung"></progress></div>
-<div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh">Aktualisieren</button></div>
+<div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh" aria-label="Aktualisieren"><span>Aktualisieren</span></button></div>
 <section id="gallery" tabindex="0" aria-label="Fotos und Videos in der Mediathek"></section></div></section>
 <form id="settings" class="surface" hidden><h2>Wiedergabe</h2><div class="grid">
 <label>Bilddauer (s)<input type="number" id="seconds" min="1" max="86400" required></label>

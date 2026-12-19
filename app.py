@@ -552,7 +552,7 @@ def manage(request: Request):
 
 
 @app.get("/preview/{name}", dependencies=[Depends(admin)])
-def preview(name: str):
+def preview(name: str, large: bool = False):
     from io import BytesIO
     from fastapi.responses import Response
     p = target(name)
@@ -567,7 +567,7 @@ def preview(name: str):
         with Image.open(p, formats=["PNG", "JPEG", "WEBP"]) as im:
             if im.width * im.height > photo_limit(im.format):
                 raise ValueError()
-            im.thumbnail((480, 360))
+            im.thumbnail((1440, 1440) if large else (480, 360))
             buf = BytesIO()
             ImageOps.exif_transpose(im).convert("RGB").save(buf, "JPEG")
             return Response(buf.getvalue(), media_type="image/jpeg")

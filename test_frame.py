@@ -283,6 +283,20 @@ class FrameTests(unittest.TestCase):
             self.assertEqual(self.client.get(url).status_code, 401)
         self.assertEqual(self.client.post("/system/reboot", json={"password": ""}).status_code, 401)
 
+    def test_mobile_preview(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (800, 1600)).save(buf, "JPEG")
+        url = "/image/portrait.jpg"
+        self.client.put(url, headers=self.auth, content=buf.getvalue()).raise_for_status()
+        try:
+            for suffix, size in [("", (180, 360)), ("?large=true", (720, 1440))]:
+                response = self.client.get("/preview/portrait.jpg" + suffix, headers=self.auth)
+                response.raise_for_status()
+                with Image.open(io.BytesIO(response.content)) as photo:
+                    self.assertEqual(photo.size, size)
+        finally:
+            self.client.delete(url, headers=self.auth)
+
     def test_upload(self):
         for ext, fmt in app.TYPES.items():
             buf = io.BytesIO()
