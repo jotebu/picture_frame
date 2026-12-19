@@ -27,6 +27,13 @@ class Policy(unittest.TestCase):
             meta["token"] = ""
             self.assertEqual(link.validate(meta), "/assets/frame.svg")
 
+    def test_folder_routes(self):
+        for method,url in (("GET","/manage?folder=event"),("GET","/health?device=abc"),
+                           ("GET","/logo?folder=abc"),("PUT","/logo?corner=tl&folder=new"),
+                           ("PUT","/settings?section=program"),("DELETE","/logo?folder=abc"),
+                           ("PUT","/image/a.pdf?folder=notices"),("DELETE","/image/a.jpg?folder=abc")):
+            link.validate(request(method,url))
+
     def test_denied(self):
         for path in ("/remote", "/show", "/state", "/hdmi", "/boot-status", "/image/p.jpg",
                      "//host", "/preview/%2E%2E", "/preview/%2fshow", "/image/a%5cb"):

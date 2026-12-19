@@ -1,6 +1,8 @@
 """picture_frame – single-worker LAN service."""
 from functools import lru_cache
+import base64
 import hashlib
+import unicodedata
 import hmac
 import json
 import os
@@ -47,6 +49,9 @@ class Settings(BaseModel):
     blur: int = 40
     dim: int = 50
     feather: int = 7
+    event_name: str = ""
+    event_position: Literal["tl","tc","tr","bl","bc","br"] = "tc"
+    announcement_seconds: int = 20
     seconds: int = 10
     rotation: Literal[0, 90, 180, 270] = 0
     fit: Literal["contain", "cover"] = "contain"
@@ -88,7 +93,7 @@ def accounts():
 
 
 def account(data, role):
-    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{1,31}", data.username):
+    if role != "group" and not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{1,31}", data.username):
         raise HTTPException(400, "Benutzername mit 2 bis 32 Zeichen, a–z, 0–9, Punkt, Bindestrich oder Unterstrich")
     if not 12 <= len(data.password) <= 100:
         raise HTTPException(400, "Passwort mit 12 bis 100 Zeichen erforderlich")
@@ -121,14 +126,57 @@ def display(request: Request):
         admin(request)
 
 
-def target(name):
+FIXED = {"": "Allgemein", "event": "Event", "notices": "Ankündigungen"}
+CORNERS = ("tl", "tr", "bl", "br")
+
+
+def position(value, main):
+    if main and value == main["corner"]:
+        return value[0] + ("r" if value[1] == "l" else "l")
+    return value
+
+
+def folders():
+    result = {key: {"name": name} for key, name in FIXED.items()}
+    for name, rec in accounts().items():
+        if rec["role"] == "group":
+            result[rec["folder"]] = {"name": name, "corner": rec["corner"], "logo": rec["logo"]}
+    return result
+
+
+def directory(key):
+    if not key:
+        return MEDIA
+    meta = {"name": FIXED[key]} if key in FIXED else folders().get(key)
+    if not meta:
+        raise HTTPException(404, "Ordner nicht gefunden")
+    root = DATA / "ordner"
+    path = root / meta["name"]
+    if root.is_symlink() or path.is_symlink() or path.parent != root:
+        raise HTTPException(403)
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return path
+
+
+def access(user, key, adding=False):
+    if user["role"] == "admin" or (adding and not key and user["role"] == "upload"):
+        return
+    if user["role"] == "group" and key and accounts().get(user["username"], {}).get("folder") == key:
+        return
+    raise HTTPException(403, "Kein Zugriff auf diesen Ordner")
+
+
+def target(name, folder="", root=None):
+    allowed = set(TYPES) | VIDEOS
+    if folder == "notices":
+        allowed.add(".pdf")
     if (not name or name.startswith(".") or len(name.encode()) > 240
             or re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
-            or Path(name).suffix.lower() not in set(TYPES) | VIDEOS):
-        raise HTTPException(400, "Ungültiger Bildname")
-    path = MEDIA / name
-    if path.is_symlink():
-        raise HTTPException(403, "Verknüpfungen sind gesperrt")
+            or Path(name).suffix.lower() not in allowed):
+        raise HTTPException(400, "Ungültiger Dateiname")
+    path = (root or directory(folder)) / name
+    if path.is_symlink() or path.is_dir():
+        raise HTTPException(403, "Verknüpfungen und Verzeichnisse sind gesperrt")
     return path
 
 
@@ -136,10 +184,11 @@ def stamp(st):
     return f"{st.st_ino}-{st.st_mtime_ns}-{st.st_size}"
 
 
-def files():
-    for p in MEDIA.iterdir():
+def files(folder=""):
+    root = directory(folder)
+    for p in root.iterdir():
         try:
-            path = target(p.name)
+            path = target(p.name, folder, root)
             st = path.stat()
             video = p.suffix.lower() in VIDEOS
             if path.is_file() and 0 < st.st_size <= (VIDEO_MAX if video else MAX):
@@ -197,7 +246,7 @@ def convert_loop():
     previous = set()
     while True:
         try:
-            pending = [(p, key) for p, key, video in files() if video]
+            pending = [(p, key) for folder in folders() for p, key, video in files(folder) if video]
             keep = {key for _, key in pending}
             for item in CACHE.iterdir():
                 if item.stem not in keep:
@@ -245,16 +294,18 @@ def convert_loop():
 @app.on_event("startup")
 def start():
     CACHE.mkdir(exist_ok=True)
+    directory("event")
+    directory("notices")
     threading.Thread(target=convert_loop, daemon=True).start()
     if DATA == Path("/var/lib/picture-frame"):
         threading.Thread(target=check_loop, daemon=True).start()
 
 
-def catalog(manage=False):
+def catalog(manage=False, folder=""):
     with lock:
         cfg = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
     found, videos = {}, {}
-    for p, key, video in files():
+    for p, key, video in files(folder):
         if video:
             status = ("ready" if (CACHE / (key + ".mp4")).exists()
                       else "error" if (CACHE / (key + ".error")).exists() else "pending")
@@ -262,10 +313,42 @@ def catalog(manage=False):
             if not manage and status != "ready":
                 continue
         found[p.name] = key
+    if folder:
+        path = directory(folder) / ".order.json"
+        cfg.order = json.loads(path.read_text()) if path.exists() else []
     names = list(dict.fromkeys([n for n in cfg.order if n in found] +
                                sorted(found, key=str.casefold)))
     cfg.order = names
     return dict(settings=cfg.dict(), images=found, videos=videos, version=VERSION, logo=logo_info())
+
+
+def playlist():
+    with lock:
+        result = catalog()
+        cfg = result["settings"]
+        items = result["items"] = {}
+        for folder, info in folders().items():
+            if not folder:
+                continue
+            data = catalog(False, folder)
+            for name in data["settings"]["order"]:
+                revision = data["images"][name]
+                meta = dict(folder=folder, name=name)
+                if folder == "event":
+                    meta.update(text=cfg["event_name"], corner=position(cfg["event_position"], result["logo"]))
+                elif folder == "notices":
+                    meta.update(seconds=cfg["announcement_seconds"])
+                else:
+                    meta.update(logo=info["logo"], corner=position(info["corner"], result["logo"]))
+                count = len(list(pages(revision).glob("*.jpg"))) if name.lower().endswith(".pdf") else 1
+                for page in range(1, count+1):
+                    uid = f"{folder}/{page}/{name}"
+                    cfg["order"].append(uid)
+                    result["images"][uid] = revision
+                    items[uid] = dict(meta, page=page)
+                    if name in data["videos"]:
+                        result["videos"][uid] = "ready"
+        return result
 
 
 @app.middleware("http")
@@ -350,12 +433,17 @@ def update_progress():
 
 
 @app.get("/health")
-def health():
+def health(device: str = ""):
+    if device:
+        return challenge(device)
     return {"version": VERSION, "ready": MEDIA.is_dir() and (AUTH.is_file() or SETUP.is_file()),
             "update": update_progress()}
 
 
 class Login(BaseModel):
+    public_key: str = ""
+    device: str = ""
+    signature: str = ""
     password: str
     username: str = ""
     code: str = ""
@@ -378,6 +466,59 @@ def initialize(data: Login, request: Request):
         return {"ok": True}
 
 
+# A browser keeps a non-exportable signing key. Only its public part reaches disk here.
+challenges = {}
+session_devices = {}
+
+
+def challenge(device):
+    if not re.fullmatch("[0-9a-f]{32}", device):
+        raise HTTPException(400)
+    with lock:
+        now = time.monotonic()
+        for key in list(challenges):
+            if challenges[key][0] <= now:
+                challenges.pop(key)
+        if len(challenges) >= 512:
+            raise HTTPException(429)
+        nonce = secrets.token_urlsafe(32)
+        challenges[device] = (now + 90, nonce)
+        return {"challenge": nonce}
+
+
+def device_key(raw):
+    try:
+        from cryptography.hazmat.primitives.asymmetric import ec
+        data = base64.b64decode(raw, validate=True)
+        if len(data) != 65 or data[0] != 4:
+            raise ValueError()
+        return ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), data)
+    except ImportError:
+        raise HTTPException(503, "Geräteanmeldung benötigt python3-cryptography")
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Ungültiger Geräteschlüssel")
+
+
+def verify_device(auth, data):
+    entry = auth.get("devices", {}).get(data.device)
+    deadline, nonce = challenges.pop(data.device, (0, ""))
+    if not entry or entry["until"] <= time.time() or deadline <= time.monotonic():
+        return False
+    key = device_key(entry["key"])
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
+    try:
+        raw = base64.b64decode(data.signature, validate=True)
+        if len(raw) != 64:
+            return False
+        signature = utils.encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
+        key.verify(signature, nonce.encode(), ec.ECDSA(hashes.SHA256()))
+        return True
+    except (InvalidSignature, ValueError):
+        return False
+
+
 last_failure = 0.0
 
 
@@ -390,21 +531,45 @@ def login(data: Login, request: Request):
         now = time.monotonic()
         if now - last_failure < 1:
             raise HTTPException(429, "Bitte kurz warten")
-        auth = accounts().get(data.username)
-        if not auth or len(data.password) > 100 or not hmac.compare_digest(
+        users = accounts()
+        auth = users.get(data.username)
+        if data.device:
+            if not auth or not verify_device(auth, data):
+                raise HTTPException(401, "Gerät erneut anmelden")
+        elif not auth or len(data.password) > 100 or not hmac.compare_digest(
                 digest(data.password, auth["salt"]), auth["hash"]):
             last_failure = now
             raise HTTPException(401, "Benutzername oder Passwort falsch")
         for key in list(sessions):
             if sessions[key][0] <= now:
                 sessions.pop(key, None)
+                session_devices.pop(key, None)
+        device = data.device
+        if data.public_key and not device:
+            device_key(data.public_key)
+            devices = auth.setdefault("devices", {})
+            for existing in list(devices):
+                if devices[existing]["until"] <= time.time():
+                    del devices[existing]
+            while len(devices) >= 12:
+                del devices[next(iter(devices))]
+            device = secrets.token_hex(16)
+            devices[device] = {"key": data.public_key, "until": time.time() + 30*86400}
+            save(AUTH, users)
         token = secrets.token_urlsafe(32)
-        sessions[token] = (now + 43200, data.username, auth["role"])
-        return {"token": token}
+        lifetime = min(43200, auth["devices"][device]["until"] - time.time()) if device else 43200
+        sessions[token] = (now + lifetime, data.username, auth["role"])
+        if device:
+            session_devices[token] = device
+        return {"token": token, "device": device}
 
 
 @app.get("/me")
 def me(user=Depends(member)):
+    if user["role"] == "group":
+        user["folder"] = accounts().get(user["username"], {}).get("folder")
+        if not user["folder"]:
+            raise HTTPException(401, "Bitte anmelden")
     return dict(user, storage=storage_budget(), hostname=socket.gethostname(), version=VERSION)
 
 
@@ -422,11 +587,14 @@ def revoke_sessions(name):
     for key, session in list(sessions.items()):
         if session[1] == name:
             sessions.pop(key, None)
+            session_devices.pop(key, None)
 
 
 def check_account_change(users, name):
     if name not in users:
         raise HTTPException(404, "Konto nicht gefunden")
+    if users[name]["role"] == "group":
+        raise HTTPException(409, "Bitte unter Gruppen verwalten")
     if users[name].get("primary"):
         raise HTTPException(409, "Das Hauptkonto ist geschützt")
     if users[name]["role"] == "admin" and sum(u["role"] == "admin" for u in users.values()) <= 1:
@@ -438,7 +606,7 @@ def add_user(data: NewUser, request: Request):
     with lock:
         admin(request)
         users = accounts()
-        if data.username in users:
+        if any(data.username.casefold() == key.casefold() for key in users):
             raise HTTPException(409, "Benutzer existiert bereits")
         users[data.username] = account(data, data.role)
         save(AUTH, users)
@@ -452,6 +620,7 @@ def change_role(name: str, data: RoleChange, request: Request):
         check_account_change(users, name)
         if users[name]["role"] == data.role:
             return {"changed": False}
+        users[name].pop("devices", None)
         users[name]["role"] = data.role
         save(AUTH, users)
         revoke_sessions(name)
@@ -474,7 +643,18 @@ def remove_user(name: str, request: Request):
 @app.post("/logout", dependencies=[Depends(member)])
 def logout(request: Request):
     with lock:
-        sessions.pop(request.headers["x-frame"], None)
+        token = request.headers["x-frame"]
+        device = session_devices.get(token)
+        name = member(request)["username"]
+        if device:
+            users = accounts()
+            users[name].get("devices", {}).pop(device, None)
+            save(AUTH, users)
+            for key, bound in list(session_devices.items()):
+                if bound == device:
+                    sessions.pop(key, None)
+                    session_devices.pop(key, None)
+        sessions.pop(token, None)
 
 
 last_player_poll = 0.0
@@ -490,7 +670,7 @@ def state(request: Request):
     global last_player_poll
     if request.client.host == "127.0.0.1":
         last_player_poll = time.monotonic()
-    return catalog()
+    return playlist()
 
 
 def sensor_value(path):
@@ -584,27 +764,42 @@ def set_remote(data: RemoteSettings, request: Request):
         return remote_status(request)
 
 
-@app.get("/manage", dependencies=[Depends(admin)])
-def manage(request: Request):
+@app.get("/manage")
+def manage(request: Request, folder: str = "", user=Depends(member)):
+    with lock:
+        access(user, folder)
+        listing = catalog(True, folder)
+        if user["role"] == "group":
+            return dict(settings={"order": listing["settings"]["order"]}, images=listing["images"],
+                        videos=listing["videos"], folder=folder)
+        available = folders()
+        for meta in available.values():
+            if "corner" in meta:
+                meta["corner"] = position(meta["corner"], listing["logo"])
+        cfg = listing["settings"]
+        cfg["event_position"] = position(cfg["event_position"], listing["logo"])
     status = UPDATE_DIR / "status"
     temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
-    return dict(**catalog(True), remote=remote_status(request),
+    return dict(**listing, folder=folder, folders=available, remote=remote_status(request),
                 hdmi=hdmi_status[1] if time.monotonic()-hdmi_status[0] < 20 else "",
                 release=release_info, logo_slots=[slot for slot in ("fixed", "custom")
                                               if logo_path(slot).is_file()], rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
                 users=[{"username": name, "role": info["role"]} for name, info in accounts().items()
-                       if not info.get("primary")],
+                       if not info.get("primary") and info["role"] != "group"],
                 hostname=socket.gethostname(),
                 update=status.read_text().strip() if status.exists() else "")
 
 
-@app.get("/preview/{name}", dependencies=[Depends(admin)])
-def preview(name: str, large: bool = False):
+@app.get("/preview/{name}")
+def preview(name: str, large: bool = False, folder: str = "", user=Depends(member)):
+    access(user, folder)
     from io import BytesIO
     from fastapi.responses import Response
-    p = target(name)
+    p = target(name, folder)
     if not p.is_file():
         raise HTTPException(404)
+    if p.suffix.lower() == ".pdf":
+        return pdf_page(p, 1)
     if p.suffix.lower() in VIDEOS:
         jpg = CACHE / (stamp(p.stat()) + ".jpg")
         if not jpg.exists():
@@ -623,8 +818,10 @@ def preview(name: str, large: bool = False):
 
 
 @app.get("/image/{name}", dependencies=[Depends(display)])
-def image(name: str):
-    p = target(name)
+def image(name: str, folder: str = "", page: int = 1):
+    p = target(name, folder)
+    if p.suffix.lower() == ".pdf":
+        return pdf_page(p, page)
     if p.suffix.lower() in VIDEOS and p.is_file():
         video = CACHE / (stamp(p.stat()) + ".mp4")
         if video.is_file():
@@ -636,8 +833,11 @@ def image(name: str):
 
 
 @app.put("/image/{name}")
-async def upload(name: str, request: Request, user=Depends(member)):
-    path = target(name)
+async def upload(name: str, request: Request, folder: str = "", user=Depends(member)):
+    access(user, folder, True)
+    path = target(name, folder)
+    pdf = path.suffix.lower() == ".pdf"
+    prepared = None
     video = path.suffix.lower() in VIDEOS
     with tempfile.NamedTemporaryFile(dir=DATA, delete=False) as f:
         tmp = Path(f.name)
@@ -650,7 +850,9 @@ async def upload(name: str, request: Request, user=Depends(member)):
             os.fsync(f.fileno())
             f.close()
             from starlette.concurrency import run_in_threadpool
-            if video:
+            if pdf:
+                prepared = await run_in_threadpool(render_pdf, tmp)
+            elif video:
                 if not tmp.stat().st_size:
                     raise HTTPException(400, "Leere Datei")
                 await run_in_threadpool(validate_video, tmp)
@@ -658,9 +860,15 @@ async def upload(name: str, request: Request, user=Depends(member)):
                 await run_in_threadpool(validate, tmp, path)
             tmp.chmod(0o660)
             with lock:
-                member(request)
+                access(member(request), folder, True)
+                if path != target(name, folder):
+                    raise HTTPException(409, "Ordner geändert")
                 if user["role"] == "admin":
+                    old_pages = pages(stamp(path.stat())) if pdf and path.is_file() else None
                     os.replace(tmp, path)
+                    prepared = None
+                    if old_pages:
+                        shutil.rmtree(old_pages, ignore_errors=True)
                 else:
                     try:
                         os.link(tmp, path)
@@ -668,7 +876,68 @@ async def upload(name: str, request: Request, user=Depends(member)):
                         raise HTTPException(409, "Datei vorhanden. Bitte anders benennen.")
         finally:
             tmp.unlink(missing_ok=True)
+            if prepared:
+                shutil.rmtree(prepared, ignore_errors=True)
     return {"saved": name}
+
+
+def pages(key):
+    return DATA / "pdf-seiten" / key
+
+
+def pdf_page(path, page):
+    if not path.is_file() or not 1 <= page <= 50:
+        raise HTTPException(404)
+    file = pages(stamp(path.stat())) / f"{page}.jpg"
+    if not file.is_file():
+        raise HTTPException(404)
+    return FileResponse(file, media_type="image/jpeg")
+
+
+pdf_worker = threading.Lock()
+
+
+def render_pdf(path):
+    if not shutil.which("pdftoppm") or not shutil.which("pdfinfo"):
+        raise HTTPException(503, "PDF-Unterstützung auf dem Pi installieren: sudo apt install poppler-utils")
+    with path.open("rb") as source:
+        if not source.read(5) == b"%PDF-":
+            raise HTTPException(400, "Keine PDF-Datei")
+    if not pdf_worker.acquire(blocking=False):
+        raise HTTPException(409, "Ein PDF wird gerade verarbeitet")
+    dest = pages(stamp(path.stat()))
+    try:
+        # Fixed commands, no shell, restricted address space, CPU, files and runtime.
+        prefix = ["prlimit", "--as=805306368", "--cpu=25", "--fsize=12582912", "--",
+                  "nice", "-n", "15"]
+        opts = dict(check=True, timeout=30, stderr=subprocess.DEVNULL, env={"LC_ALL":"C","PATH":"/usr/bin:/bin"})
+        with tempfile.TemporaryDirectory(dir=DATA) as work:
+            temp = Path(work)
+            with (temp / "info").open("wb") as out:
+                subprocess.run(prefix + ["pdfinfo", str(path)], stdout=out, **opts)
+            info = (temp / "info").read_bytes()
+            match = re.search(rb"^Pages:\s+(\d+)", info, re.M)
+            if not match or not 1 <= int(match[1]) <= 50 or re.search(rb"^Encrypted:\s+yes", info, re.M):
+                raise HTTPException(400, "Nur ungeschützte PDFs mit 1 bis 50 Seiten")
+            (temp / "info").unlink()
+            started = time.monotonic()
+            for page in range(1, int(match[1])+1):
+                if time.monotonic() - started > 95:
+                    raise HTTPException(400, "PDF zu aufwendig. Bitte verkleinern.")
+                rendered = subprocess.run(prefix + ["pdftoppm", "-jpeg", "-scale-to", "2048",
+                                          "-f", str(page), "-l", str(page), "-singlefile", str(path)],
+                                          stdout=subprocess.PIPE, **opts)
+                with (temp / f"{page}.jpg").open("wb") as out:
+                    media_write(out, rendered.stdout)
+                with Image.open(out.name, formats=["JPEG"]) as image:
+                    image.verify()
+            dest.parent.mkdir(exist_ok=True)
+            temp.rename(dest)
+        return dest
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise HTTPException(400, "PDF konnte nicht gelesen werden")
+    finally:
+        pdf_worker.release()
 
 
 def validate_video(tmp):
@@ -717,13 +986,38 @@ def validate(tmp, path):
         raise HTTPException(400, "Bilddaten unvollständig oder beschädigt. Bitte die Originaldatei erneut exportieren.")
 
 
-@app.delete("/image/{name}", dependencies=[Depends(admin)])
-def delete(name: str):
-    target(name).unlink(missing_ok=True)
+@app.delete("/image/{name}")
+def delete(name: str, folder: str = "", user=Depends(member)):
+    with lock:
+        access(user, folder)
+        path = target(name, folder)
+        old = pages(stamp(path.stat())) if path.suffix.lower() == ".pdf" and path.is_file() else None
+        path.unlink(missing_ok=True)
+        if old:
+            shutil.rmtree(old, ignore_errors=True)
 
 
 @app.put("/settings", dependencies=[Depends(admin)])
-def settings(data: Settings):
+def settings(data: Settings, folder: str = "", section: str = ""):
+    if folder:
+        with lock:
+            directory(folder)
+            for name in data.order:
+                target(name, folder)
+            save(directory(folder) / ".order.json", data.order)
+        return
+    if not 1 <= data.announcement_seconds <= 86400 or len(data.event_name) > 80:
+        raise HTTPException(400, "Titel bis 80 Zeichen, Dauer 1 bis 86400 Sekunden")
+    if section == "program":
+        with lock:
+            if position(data.event_position, logo_info()) != data.event_position:
+                raise HTTPException(409, "Diese Ecke ist für das Hauptlogo belegt")
+            current = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
+            current.event_name = data.event_name.strip()
+            current.event_position = data.event_position
+            current.announcement_seconds = data.announcement_seconds
+            save(CONFIG, current.dict())
+        return
     if not (0 <= data.blur <= 100 and 0 <= data.dim <= 100 and 0 <= data.feather <= 25):
         raise HTTPException(400, "Ungültige Hintergrundwerte")
     if not 0 <= data.duration <= 5000 or not 0 <= data.gap <= 60:
@@ -733,6 +1027,15 @@ def settings(data: Settings):
     for name in data.order:
         target(name)
     with lock:
+        if section == "display" or section == "order":
+            current = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
+            if section == "display":
+                data.order = current.order
+                for key in ("event_name", "event_position", "announcement_seconds"):
+                    setattr(data, key, getattr(current, key))
+            else:
+                current.order = data.order
+                data = current
         save(CONFIG, data.dict())
 
 
@@ -760,6 +1063,7 @@ def change_password(data: PasswordChange, request: Request):
         if data.password == data.current:
             raise HTTPException(400, "Bitte ein anderes Passwort wählen")
         credentials = Login(username=username, password=data.password)
+        record.pop("devices", None)
         record.update(account(credentials, record["role"]))
         save(AUTH, users)
         revoke_sessions(username)
@@ -856,8 +1160,15 @@ def logo_info():
 
 
 @app.get("/logo", dependencies=[Depends(display)])
-def read_logo(slot: LogoSlot | None = None):
+def read_logo(slot: LogoSlot | None = None, folder: str = ""):
     with lock:
+        if folder:
+            if folder in FIXED:
+                raise HTTPException(404)
+            meta = folders().get(folder)
+            if not meta:
+                raise HTTPException(404)
+            return FileResponse(directory(folder) / (".logo-" + meta["logo"] + ".png"), media_type="image/png")
         path = logo_path(slot or logo_config()["slot"])
         if not path.is_file():
             raise HTTPException(404, "Kein Logo hochgeladen")
@@ -876,15 +1187,120 @@ def prepare_logo(payload):
         raise HTTPException(400, "Ungültiges Logo oder mehr als 12 Megapixel")
 
 
+def edit_group(request, folder, corner, payload):
+    from io import BytesIO
+    try:
+        head, sep, logo = payload.partition(b"\n")
+        if not sep or len(head) > 2048:
+            raise ValueError()
+        data = json.loads(head)
+        name = unicodedata.normalize("NFC", data["name"].strip())
+        password = data["password"]
+        if not isinstance(password, str):
+            raise ValueError()
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(400, "Gruppendaten ungültig")
+    if (not re.fullmatch(r"[^\W_][\w .-]{0,39}", name) or name.endswith(".")
+            or name.casefold() in {v.casefold() for v in FIXED.values()}):
+        raise HTTPException(400, "Gruppenname mit 1 bis 40 Zeichen, Buchstaben oder Zahlen am Anfang")
+    encoded = BytesIO()
+    if logo:
+        prepare_logo(logo).save(encoded, "PNG")
+    with lock:
+        admin(request)
+        users = accounts()
+        groups = {r["folder"]: n for n,r in users.items() if r["role"] == "group"}
+        if position(corner, logo_info()) != corner:
+            raise HTTPException(409, "Diese Ecke ist für das Hauptlogo belegt")
+        new = folder == "new"
+        if new and len(groups) >= 6:
+            raise HTTPException(409, "Maximal sechs Gruppen")
+        if new and not logo:
+            raise HTTPException(400, "Bitte ein Logo auswählen")
+        if not new and folder not in groups:
+            raise HTTPException(404, "Gruppe nicht gefunden")
+        old = groups.get(folder)
+        if any(n != old and n.casefold() == name.casefold() for n in users):
+            raise HTTPException(409, "Name bereits vergeben")
+        if new:
+            folder = secrets.token_hex(12)
+        record = {} if new else dict(users[old])
+        if new or password:
+            record.update(account(Login(username=name,password=password), "group"))
+        if password or name != old:
+            record.pop("devices", None)
+        root = DATA / "ordner"
+        if root.is_symlink():
+            raise HTTPException(403)
+        root.mkdir(exist_ok=True)
+        dest = root / name
+        before = None if new else directory(folder)
+        if name != old and (dest.exists() or dest.is_symlink()):
+            raise HTTPException(409, "Ordner bereits vorhanden")
+        if new:
+            dest.mkdir(mode=0o700)
+        elif name != old:
+            before.rename(dest)
+        old_logo = record.get("logo")
+        asset = None
+        try:
+            if logo:
+                record["logo"] = secrets.token_hex(12)
+                asset = dest / (".logo-" + record["logo"] + ".png")
+                with asset.open("xb") as out:
+                    media_write(out, encoded.getbuffer())
+            if old:
+                del users[old]
+            users[name] = dict(record, folder=folder, corner=corner)
+            save(AUTH, users)
+        except Exception:
+            if asset:
+                asset.unlink(missing_ok=True)
+            if new:
+                dest.rmdir()
+            elif name != old:
+                dest.rename(before)
+            raise
+        if old and (password or name != old):
+            revoke_sessions(old)
+        if logo and old_logo:
+            (dest / (".logo-" + old_logo + ".png")).unlink(missing_ok=True)
+        return {"folder":folder}
+
+
+def archive_group(request, folder):
+    with lock:
+        admin(request)
+        users = accounts()
+        name = next((n for n,r in users.items() if r.get("folder") == folder and r["role"] == "group"), None)
+        if not name:
+            raise HTTPException(404)
+        path = directory(folder)
+        archive = DATA / "archiv"
+        archive.mkdir(mode=0o700, exist_ok=True)
+        dest = archive / (name + "-" + folder)
+        path.rename(dest)
+        try:
+            del users[name]
+            save(AUTH, users)
+        except Exception:
+            dest.rename(path)
+            raise
+        revoke_sessions(name)
+        return {"ok":True}
+
+
 @app.put("/logo", dependencies=[Depends(admin)])
 async def store_logo(request: Request, corner: Corner, slot: LogoSlot | None = None,
-                     style: LogoStyle | None = None):
+                     style: LogoStyle | None = None, folder: str = ""):
     from starlette.concurrency import run_in_threadpool
     payload = bytearray()
     async for chunk in request.stream():
         if len(payload) + len(chunk) > 8 * 1024**2:
             raise HTTPException(413, "Logo darf maximal 8 MiB groß sein")
         payload.extend(chunk)
+    if folder:
+        return await run_in_threadpool(edit_group, request, folder, corner, bytes(payload))
     with lock:
         previous = logo_config()
         options = {"slot": slot or previous["slot"], "style": style or previous["style"],
@@ -916,7 +1332,9 @@ async def store_logo(request: Request, corner: Corner, slot: LogoSlot | None = N
 
 
 @app.delete("/logo", dependencies=[Depends(admin)])
-def delete_logo(slot: LogoSlot | None = None):
+def delete_logo(request: Request, slot: LogoSlot | None = None, folder: str = ""):
+    if folder:
+        return archive_group(request, folder)
     with lock:
         selected = slot or logo_config()["slot"]
         logo_path(selected).unlink(missing_ok=True)

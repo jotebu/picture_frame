@@ -6,6 +6,65 @@ document.addEventListener('pointerdown',event=>{
 document.addEventListener('keydown',()=>document.documentElement.removeAttribute('data-touch'),true)
 let updating=false, localUpdateMessage='', fanDirty=false, deviceBusy=false
 let token=sessionStorage.token, model, role, timer, stamp
+const canRemember=location.protocol==='https:' && 'indexedDB' in window && !!window.crypto?.subtle
+$('rememberRow').hidden=!canRemember
+$('remember').checked=canRemember && (matchMedia('(display-mode: standalone)').matches ||
+  matchMedia('(display-mode: fullscreen)').matches || navigator.standalone===true)
+
+function deviceStore(action,record){
+  if(!canRemember) return Promise.resolve(null)
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open('frame-signin',1)
+    open.onupgradeneeded=()=>open.result.createObjectStore('devices')
+    open.onerror=()=>reject(open.error)
+    open.onsuccess=()=>{
+      const db=open.result
+      const tx=db.transaction('devices',action==='get'?'readonly':'readwrite')
+      const store=tx.objectStore('devices')
+      const req=action==='put'?store.put(record,'current'):store[action]('current')
+      tx.oncomplete=()=>{db.close();resolve(req.result)}
+      tx.onabort=()=>{db.close();reject(tx.error)}
+    }
+  })
+}
+const asBase64=buffer=>btoa(String.fromCharCode(...new Uint8Array(buffer)))
+async function signIn(credentials){
+  let pair
+  if(canRemember && $('remember').checked){
+    pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify'])
+    credentials.public_key=asBase64(await crypto.subtle.exportKey('raw',pair.publicKey))
+  }
+  let result
+  try{result=await api('/login','POST',credentials)}
+  catch(e){
+    if(!pair || e.status!==503) throw e
+    delete credentials.public_key
+    pair=null
+    result=await api('/login','POST',credentials)
+    notice('Geräteanmeldung ist auf diesem Pi noch nicht verfügbar.')
+  }
+  token=sessionStorage.token=result.token
+  try{
+    if(pair && result.device) await deviceStore('put',{username:credentials.username,device:result.device,key:pair.privateKey})
+    else await deviceStore('delete')
+  }catch{notice('Anmeldung konnte auf diesem Gerät nicht gespeichert werden.')}
+}
+let resuming
+async function restore(){
+  const saved=await deviceStore('get').catch(()=>null)
+  if(!saved) return false
+  try{
+    const {challenge}=await api('/health?device='+saved.device)
+    const signed=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},saved.key,new TextEncoder().encode(challenge))
+    const result=await api('/login','POST',{username:saved.username,password:'',device:saved.device,signature:asBase64(signed)})
+    token=sessionStorage.token=result.token
+    return true
+  }catch(e){
+    if(e.status!==401 && e.status!==400) throw e
+    await deviceStore('delete').catch(()=>{})
+    return false
+  }
+}
 function notice(message) {
   const box=document.querySelector('output')
   box.textContent=message
@@ -19,6 +78,13 @@ function exit() {
   role=''
   stamp=null
   userStamp=null
+  refreshNumber++
+  folder=folderHash=''
+  clearGroups()
+  cancelGroup()
+  $('folderSelect').replaceChildren()
+  $('files').accept=normalFiles
+  $('dropTitle').textContent=dropLabel
   $('panel').hidden=true
   $('gallery').replaceChildren()
   $('users').replaceChildren()
@@ -65,10 +131,17 @@ async function api(url, method='GET', data) {
     location.reload()
     throw Error('Neue Version verfügbar. Dashboard wird neu geladen.')
   }
-  if (r.status===401 && !updating) exit()
+  if(r.status===401 && !updating && url!=='/login' && url!=='/setup' && !url.startsWith('/health')){
+    if(token && headers['X-Frame']===token && url!=='/logout'){
+      resuming??=restore().finally(()=>{resuming=null})
+      await resuming
+    }
+    if(token && headers['X-Frame']!==token && method==='GET') return api(url)
+    if(headers['X-Frame']===token) exit()
+  }
   if (!r.ok) {
     const reason=(await r.json().catch(()=>({}))).detail
-    throw Error(typeof reason==='string'?reason:'Aktion fehlgeschlagen ('+r.status+')')
+    throw Object.assign(Error(typeof reason==='string'?reason:'Aktion fehlgeschlagen ('+r.status+')'),{status:r.status})
   }
   return url.startsWith('/preview/')||(url.startsWith('/logo')&&method==='GET')?r.blob():r.json()
 }
@@ -106,9 +179,9 @@ function loadSlide(name){
   status.textContent=state==='pending'?'Video wird vorbereitet …':
     state==='error'?'Konvertierung fehlgeschlagen':'Wird geladen …'
   if(state!=='pending' && state!=='error'){
-    api('/preview/'+encodeURIComponent(name)+'?large=true').then(blob=>{
+    api('/preview/'+encodeURIComponent(name)+'?large=true&folder='+model.folder).then(blob=>{
       if(slides.get(name)!==slide) return
-      photo.onload=()=>{status.textContent=state?'▶ Videovorschau':''}
+      photo.onload=()=>{status.textContent=state?'▶ Videovorschau':/[.]pdf$/i.test(name)?'PDF · Seite 1':''}
       photo.onerror=()=>{status.textContent='Keine Vorschau'}
       photo.src=slide.url=URL.createObjectURL(blob)
     }).catch(()=>{status.textContent='Keine Vorschau'})
@@ -134,7 +207,7 @@ function closeViewer(){
 function showMedia(name,reload=false){
   const order=model?.settings.order || []
   const i=order.indexOf(name)
-  if(!phone.matches || role!=='admin' || i<0) return closeViewer()
+  if(!phone.matches || !['admin','group'].includes(role) || i<0) return closeViewer()
   resetPhoto(reload)
   viewed=name
   $('viewerName').textContent=name
@@ -179,7 +252,7 @@ $('viewerDelete').onclick=run(async()=>{
   const name=viewed
   if(!name || !confirm(name+' dauerhaft löschen?')) return
   closeViewer()
-  await api('/image/'+encodeURIComponent(name),'DELETE')
+  await api('/image/'+encodeURIComponent(name)+'?folder='+model.folder,'DELETE')
   await refresh()
 })
 viewer.onkeydown=e=>{
@@ -226,7 +299,7 @@ stage.ontouchend=e=>{
 const observer=new IntersectionObserver(entries=>{
   for (const {target:img,isIntersecting} of entries) if (isIntersecting) {
     observer.unobserve(img)
-    api('/preview/'+encodeURIComponent(img.alt)).then(blob=>{
+    api('/preview/'+encodeURIComponent(img.alt)+'?folder='+img.dataset.folder).then(blob=>{
       img.onload=()=>URL.revokeObjectURL(img.src)
       img.src=URL.createObjectURL(blob)
     }).catch(()=>img.alt='Keine Vorschau')
@@ -289,86 +362,210 @@ function renderUsers(users,current) {
   }
   userStamp=snapshot
 }
+let folder='', folderHash='', editing='', groupUrls=[], refreshNumber=0
+const normalFiles=$('files').accept
+function clearGroups(){
+  for(const url of groupUrls) URL.revokeObjectURL(url)
+  groupUrls=[]
+  $('groupList').replaceChildren()
+}
+function cancelGroup(){
+  $('groupEdit').hidden=true
+  $('groupEdit').reset()
+  editing=''
+}
+function positions(select,selected,event=false){
+  select.replaceChildren()
+  const labels={tl:'Oben links',tc:'Oben mittig',tr:'Oben rechts',bl:'Unten links',bc:'Unten mittig',br:'Unten rechts'}
+  for(const [key,value] of Object.entries(labels)){
+    if(key===model.logo?.corner || (!event && key.endsWith('c'))) continue
+    select.add(new Option(value,key))
+  }
+  if([...select.options].some(option=>option.value===selected)) select.value=selected
+}
+function editGroup(key){
+  cancelGroup()
+  editing=key
+  const group=model.folders[key]
+  $('groupName').value=group?.name||''
+  $('groupLogo').required=$('groupPassword').required=!group
+  $('groupPassword').placeholder=group?'Unverändert':'Mindestens 12 Zeichen'
+  positions($('groupPosition'),group?.corner)
+  $('groupEdit').hidden=false
+  $('groupName').focus()
+}
+$('addGroup').onclick=()=>editGroup('new')
+$('cancelGroup').onclick=cancelGroup
+$('groupEdit').onsubmit=run(async()=>{
+  const header={name:$('groupName').value.trim(),password:$('groupPassword').value}
+  const logo=$('groupLogo').files[0]
+  const payload=new File([JSON.stringify(header)+'\n',logo||''],'group.bin',{type:'application/octet-stream'})
+  if(payload.size>8*1024*1024) throw Error('Logo zu groß (maximal 8 MiB inkl. Gruppendaten)')
+  await api('/logo?folder='+editing+'&corner='+$('groupPosition').value,'PUT',payload)
+  cancelGroup()
+  await refresh()
+  notice('Gruppe gespeichert')
+})
+function programFields(){
+  $('eventTitle').value=model.settings.event_name
+  positions($('eventPosition'),model.settings.event_position,true)
+  $('noticeSeconds').value=model.settings.announcement_seconds
+}
+$('programForm').onsubmit=run(async()=>{
+  await api('/settings?section=program','PUT',{event_name:$('eventTitle').value.trim(),
+    event_position:$('eventPosition').value,announcement_seconds:Number($('noticeSeconds').value)})
+  await refresh()
+  notice('Einstellungen gespeichert')
+})
+function renderFolders(data){
+  const hash=JSON.stringify([data.folders,data.logo?.corner])
+  if(hash!==folderHash){
+    folderHash=hash
+    clearGroups()
+    $('folderSelect').replaceChildren()
+    const groups=Object.entries(data.folders).filter(([,meta])=>meta.logo)
+    $('addGroup').disabled=groups.length>=6
+    for(const [key,meta] of Object.entries(data.folders)){
+      $('folderSelect').add(new Option(meta.name,key))
+      if(!meta.logo) continue
+      const row=document.createElement('div')
+      row.className='groupRow'
+      const name=document.createElement('strong'), icon=new Image()
+      name.textContent=meta.name
+      icon.alt=''
+      row.append(icon,name,button('Bearbeiten','Gruppe bearbeiten',()=>editGroup(key)),
+        button('Löschen','Gruppe entfernen',async()=>{
+          if(!confirm('Gruppe „'+meta.name+'“ und Login löschen? Die Medien werden lokal archiviert.')) return
+          await api('/logo?folder='+key,'DELETE')
+          if(folder===key) folder=''
+          cancelGroup()
+          await refresh()
+        }))
+      $('groupList').append(row)
+      api('/logo?folder='+key).then(blob=>{
+        if(!row.isConnected) return
+        const url=URL.createObjectURL(blob)
+        groupUrls.push(url)
+        icon.src=url
+      }).catch(()=>{})
+    }
+    positions($('eventPosition'),$('eventPosition').value,true)
+    if(editing) positions($('groupPosition'),$('groupPosition').value)
+  }
+  $('folderSelect').value=folder
+}
+$('folderSelect').onchange=run(async()=>{
+  const requested=$('folderSelect').value
+  if(zone.disabled){$('folderSelect').value=folder;return}
+  closeViewer()
+  const prior=folder
+  folder=requested
+  $('panel').inert=zone.disabled=true
+  try{
+    await refresh()
+    $('gallery').scrollTop=0
+  }catch(e){folder=prior;$('folderSelect').value=prior;throw e}
+  finally{$('panel').inert=zone.disabled=false}
+})
 async function refresh(full=false) {
+  const turn=++refreshNumber
   const session=token
   const identity=await api('/me')
-  if(!session||session!==token) return
+  if(!session||!token||turn!==refreshNumber) return
+  if(session!==token) return refresh(full)
   role=identity.role
   $('device').textContent='v'+identity.version+' / by Andy Zwoyczyk'
   bar('library',identity.storage)
   $('identity').textContent=identity.username
   $('account').hidden=false
-  $('panel').hidden=role!=='admin'
-  $('uploadHint').hidden=role==='admin'
-  if(role!=='admin') {
+  $('panel').hidden=role==='upload'
+  $('folderSelect').hidden=role!=='admin'
+  $('uploadHint').hidden=role!=='upload'
+  if(role==='group') folder=identity.folder
+  if(role==='upload') {
     $('login').hidden=true
     document.querySelector('main').hidden=$('logout').hidden=false
     if(full) showPage()
     return
   }
-  const data=await api('/manage')
-  if(session!==token) return
+  let data
+  try{data=await api('/manage?folder='+folder)}
+  catch(e){
+    if(turn===refreshNumber && role==='admin' && folder && e.status===404){folder='';return refresh(full)}
+    throw e
+  }
+  if(turn!==refreshNumber || data.folder!==folder) return
+  if(session!==token) return refresh(full)
   model=data
-  renderRemote(data.remote)
-  $('hdmiStatus').textContent=data.hdmi || 'Keine Rückmeldung vom Kiosk'
+  $('files').accept=normalFiles+(folder==='notices'?',.pdf':'')
+  $('dropTitle').textContent=folder==='notices'?'Fotos, Videos und PDFs hier ablegen':dropLabel
   $('login').hidden=true
   document.querySelector('main').hidden=$('logout').hidden=false
-  $('hardware').textContent=[data.hostname,'Version '+data.version,
-    data.temperature!=null?'CPU '+data.temperature.toLocaleString('de-DE')+' °C':'',
-    data.rpm!=null?'Lüfter '+data.rpm.toLocaleString('de-DE')+' U/min':''].filter(Boolean).join(' · ')
-  renderUsers(data.users,identity.username)
-  if(data.release?.newer && localUpdateMessage.startsWith('Keine neue Version')) localUpdateMessage=''
-  const stale=data.release?.newer && data.update?.startsWith('Keine neue Version')
-  $('status').textContent=localUpdateMessage||(stale?'':data.update)
-  renderRelease(data.release)
-  if (full) {
-    $('hostname').value=data.hostname
-    showPage()
-    for(const [key,value] of Object.entries(data.settings)) if($(key)) $(key).value=value
-    backgroundControls()
+  if(role==='group'){
+    if(full) showPage()
+  }else{
+    renderFolders(data)
+    renderRemote(data.remote)
+    $('hdmiStatus').textContent=data.hdmi || 'Keine Rückmeldung vom Kiosk'
+    $('hardware').textContent=[data.hostname,'Version '+data.version,
+      data.temperature!=null?'CPU '+data.temperature.toLocaleString('de-DE')+' °C':'',
+      data.rpm!=null?'Lüfter '+data.rpm.toLocaleString('de-DE')+' U/min':''].filter(Boolean).join(' · ')
+    renderUsers(data.users,identity.username)
+    if(data.release?.newer && localUpdateMessage.startsWith('Keine neue Version')) localUpdateMessage=''
+    const stale=data.release?.newer && data.update?.startsWith('Keine neue Version')
+    $('status').textContent=localUpdateMessage||(stale?'':data.update)
+    renderRelease(data.release)
+    if (full) {
+      $('hostname').value=data.hostname
+      showPage()
+      for(const [key,value] of Object.entries(data.settings)) if($(key)) $(key).value=value
+      backgroundControls()
+    }
   }
   const order=data.settings.order
-  const hash=JSON.stringify([order,data.images,data.videos])
+  const hash=JSON.stringify([folder,order,data.images,data.videos])
   if (hash===stamp) return
   stamp=hash
   if(viewer.open) showMedia(viewed,true)
   observer.disconnect()
   const scrollTop=$('gallery').scrollTop
   $('gallery').replaceChildren()
-  $('count').textContent=order.length?order.length+' Medien':'Noch keine Medien. JPG, PNG, WebP, MP4 oder MOV hinzufügen.'
+  $('count').textContent=order.length?order.length+' Medien':folder==='notices'?'Fotos, Videos oder PDFs hinzufügen':'Noch keine Medien'
   order.forEach((name,i)=>{
     const card=document.createElement('article')
     const img=document.createElement('img')
     img.alt=name
+    img.dataset.folder=data.folder
     const caption=document.createElement('strong')
     caption.textContent=(i+1)+' · '+name
     caption.title=name
     const label=document.createElement('small')
-    label.textContent=({ready:'▶ Video',pending:'Wird vorbereitet …',error:'Konvertierung fehlgeschlagen'})[data.videos[name]]||'Foto'
+    label.textContent=/[.]pdf$/i.test(name)?'PDF':({ready:'▶ Video',pending:'Wird vorbereitet …',error:'Konvertierung fehlgeschlagen'})[data.videos[name]]||'Foto'
     const move=async delta=>{
       const list=order.slice()
       list.splice(i,1)
       list.splice(i+delta,0,name)
-      await api('/settings','PUT',{...model.settings,order:list})
+      await api('/settings?section=order&folder='+data.folder,'PUT',{...data.settings,order:list})
       await refresh()
     }
     card.append(img,caption,label,button('←','Früher',()=>move(-1),i===0),
       button('→','Später',()=>move(1),i===order.length-1),
       button('Löschen','Datei löschen',async()=>{
         if(confirm(name+' dauerhaft löschen?')) {
-          await api('/image/'+encodeURIComponent(name),'DELETE')
+          await api('/image/'+encodeURIComponent(name)+'?folder='+model.folder,'DELETE')
           await refresh()
         }
       }))
     const tile=button('',name,()=>showMedia(name))
     tile.className='mobileTile'
     tile.setAttribute('aria-label','Vorschau öffnen · '+name)
-    const state=data.videos[name]
+    const state=/[.]pdf$/i.test(name)?'pdf':data.videos[name]
     if(state){
       const badge=document.createElement('span')
-      badge.textContent=({ready:'▶',pending:'In Arbeit',error:'Fehler'})[state]
+      badge.textContent=({pdf:'PDF',ready:'▶',pending:'In Arbeit',error:'Fehler'})[state]
       tile.append(badge)
     }
+    if(role==='group') card.querySelectorAll('button').forEach((b,index)=>{if(index<2)b.remove()})
     card.insertBefore(tile,caption)
     $('gallery').append(card)
     if (!['pending','error'].includes(data.videos[name])) observer.observe(img)
@@ -376,25 +573,28 @@ async function refresh(full=false) {
   $('gallery').scrollTop=scrollTop
 }
 $('login').onsubmit=run(async()=>{
-  const credentials={username:$('username').value.trim(),password:$('pass').value}
+  const credentials={username:$('username').value.trim().normalize('NFC'),password:$('pass').value}
   if (!$('first').hidden) {
     await api('/setup','POST',{...credentials,code:$('code').value})
     $('code').value=''
     showSetup(false)
   }
   history.replaceState(null,'',location.pathname)
-  token=sessionStorage.token=(await api('/login','POST',credentials)).token
+  await signIn(credentials)
   $('pass').value=''
   await refresh(true)
 })
-$('logout').onclick=run(async()=>{await api('/logout','POST');exit()})
+$('logout').onclick=run(async()=>{
+  await deviceStore('delete').catch(()=>{})
+  try{await api('/logout','POST')}finally{exit()}
+})
 $('refresh').onclick=run(()=>refresh())
 const zone=$('dropZone')
 const dropLabel=$('dropTitle').textContent
 zone.onclick=()=>$('files').click()
 function highlightDrop(active){
   zone.classList.toggle('dragging',active)
-  $('dropTitle').textContent=active?'Loslassen zum Hochladen':dropLabel
+  $('dropTitle').textContent=active?'Loslassen zum Hochladen':folder==='notices'?'Fotos, Videos und PDFs hier ablegen':dropLabel
 }
 for(const type of ['dragover','drop']) document.addEventListener(type,event=>{
   const data=event.dataTransfer
@@ -414,9 +614,9 @@ $('files').onchange=()=>{
 async function uploadFiles(files){
   if(zone.disabled || !role) return
   if(!files.length) return notice('Bitte einzelne Dateien auswählen.')
-  const session=token, errors=[], added=new Set()
+  const session=token, destination=folder, errors=[], added=new Set()
   const extensions=$('files').accept.split(',')
-  $('viewerUpload').disabled=zone.disabled=true
+  $('folderSelect').disabled=$('viewerUpload').disabled=zone.disabled=true
   try {
     for(const [i,file] of files.entries()){
       if(session!==token) return
@@ -428,7 +628,7 @@ async function uploadFiles(files){
           !confirm(file.name+' ersetzen?')) continue
       notice('Upload '+(i+1)+' / '+files.length+' · '+file.name)
       try {
-        await api('/image/'+encodeURIComponent(file.name),'PUT',file)
+        await api('/image/'+encodeURIComponent(file.name)+'?folder='+destination,'PUT',file)
         added.add(file.name)
       } catch(e){errors.push(file.name+' – '+e.message)}
     }
@@ -437,7 +637,7 @@ async function uploadFiles(files){
     if(errors.length) alert(errors.join('\n'))
     else notice(added.size?'Upload abgeschlossen':'Keine Dateien hochgeladen')
   } catch(err){notice(err.message)}
-  finally {$('viewerUpload').disabled=zone.disabled=false}
+  finally {$('folderSelect').disabled=$('viewerUpload').disabled=zone.disabled=false}
 }
 function backgroundControls(){
   for(const key of ['blur','dim','feather']){
@@ -448,11 +648,12 @@ function backgroundControls(){
 for(const key of ['backdrop','blur','dim','feather']) $(key).oninput=backgroundControls
 $('settings').onsubmit=run(async()=>{
   const cfg={...model.settings}
+  if(folder) delete cfg.order
   for(const key of Object.keys(cfg)) if($(key)) {
     const value=$(key).value
     cfg[key]=typeof cfg[key]==='number'?Number(value):typeof cfg[key]==='boolean'?value==='true':value
   }
-  await api('/settings','PUT',cfg)
+  await api('/settings?section=display','PUT',cfg)
   await refresh()
   notice('Anzeige gespeichert')
 })
@@ -473,6 +674,7 @@ $('passwordForm').onsubmit=async e=>{
   send.disabled=true
   try {
     await api('/me/password','POST',{current:$('currentPass').value,password,repeat})
+    await deviceStore('delete').catch(()=>{})
     exit()
     notice('Passwort geändert. Bitte erneut anmelden.')
   } catch(err){$('passError').textContent=err.message}
@@ -502,7 +704,7 @@ $('newuser').onsubmit=run(async()=>{
 })
 run(async()=>{
   showSetup((await api('/setup')).required)
-  if(token) await refresh(true)
+  if(token || await restore()) await refresh(true)
 })().finally(()=>document.documentElement.classList.add('appReady'))
 setInterval(()=>{if(!updating && token && role && !document.hidden) refresh().catch(()=>{})},7000)
 
@@ -608,7 +810,7 @@ $('remoteForm').onsubmit=run(async()=>{
   }
 })
 
-const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
+const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',collections:'Ordner',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
 function showPage(){
   if(!role) return
   const hash=location.hash.slice(1)
@@ -621,7 +823,7 @@ function showPage(){
   $('gear').hidden=!library||role!=='admin'
   $('categories').hidden=library
   for (const tab of $('categories').children) tab.setAttribute('aria-current',tab.dataset.page===page?'page':'false')
-  $('pageTitle').textContent=role==='admin'?(library?'Mediathek':'Einstellungen'):'Medien hochladen'
+  $('pageTitle').textContent=role==='admin'?(library?'Mediathek':'Einstellungen'):role==='group'?$('identity').textContent:'Medien hochladen'
   document.title=titles[page]+' · Bilderrahmen'
   $('pageTitle').focus({preventScroll:true})
   window.scrollTo(0,0)
@@ -632,6 +834,8 @@ function showPage(){
     if(model?.remote)renderRemote(model.remote)
   }
   if(page==='system') refreshDevice()
+  if(page==='collections') programFields()
+  else cancelGroup()
   if(page==='branding') run(loadBrand)()
 }
 for(const b of document.querySelectorAll('[data-page]')) b.onclick=()=>{

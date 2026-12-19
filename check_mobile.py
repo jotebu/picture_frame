@@ -36,9 +36,15 @@ with sync_playwright() as pw:
                 document.querySelector('main').hidden = false
                 for (const id of ['account','panel','logout']) document.getElementById(id).hidden = false
                 document.getElementById('gallery').innerHTML = '<article><img><button class="mobileTile"></button></article>'.repeat(10)
+                const select = document.getElementById('folderSelect')
+                select.hidden = false
+                select.add(new Option('Bärengruppe mit einem langen Namen', 'test'))
+                document.getElementById('count').textContent = '135 Medien'
+                document.getElementById('groupEdit').hidden = false
+                document.getElementById('groupList').innerHTML = '<div class="groupRow"><img><strong>Schmetterlingsgruppe</strong><button>Bearbeiten</button><button>Löschen</button></div>'
                 document.getElementById('remoteServer').textContent = 'a'.repeat(90)
             }""")
-            for section in ("library", "settings", "branding", "network", "members", "system"):
+            for section in ("library", "settings", "branding", "collections", "network", "members", "system"):
                 page.evaluate("""id => {
                     const library = id === 'library'
                     for (const el of document.querySelectorAll('main .surface')) el.hidden = el.id !== id

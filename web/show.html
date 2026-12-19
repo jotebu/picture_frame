@@ -17,4 +17,10 @@ main{background:inherit}
 #boot i:last-of-type{left:53.95%;animation-delay:-.5s}
 @keyframes pulse{0%,100%{background:#007fab}33%{background:#02f6fd}}
 #boot.done{opacity:0;transition:opacity .85s ease-in-out}
-</style><div id="boot" aria-hidden="true"><div><img src="/assets/boot.png" alt=""><i></i><i></i><i></i></div></div><div id="screen" class="logo-screen"><main></main><div id="logo" class="logo-plate"></div></div><script src="/assets/show.js"></script></html>
+.eventTitle{position:absolute;z-index:2;max-width:48cqw;padding:.55em .9em;box-sizing:border-box;
+font:600 min(3.2cqw,5.5cqh)/1.15 system-ui,sans-serif;overflow-wrap:anywhere;text-align:center;
+background:#081528dc;color:white;border-radius:.5em;max-height:42cqh;overflow:hidden}
+.eventTitle[data-corner^="t"]{top:3%}.eventTitle[data-corner^="b"]{bottom:3%}
+.eventTitle[data-corner$="l"]{left:3%}.eventTitle[data-corner$="r"]{right:3%}
+.eventTitle[data-corner$="c"]{left:50%;transform:translateX(-50%)}
+</style><div id="boot" aria-hidden="true"><div><img src="/assets/boot.png" alt=""><i></i><i></i><i></i></div></div><div id="screen" class="logo-screen"><main></main><div id="extra" hidden></div><div id="logo" class="logo-plate"></div></div><script src="/assets/show.js"></script></html>

@@ -48,6 +48,60 @@ function shuffle(items) {
   if (items[0]===current && items.length>1) items.push(items.shift())
   return items
 }
+// Keep ordinary photos in their chosen order while distributing group items,
+// complete events and multi-page documents across random slots in each round.
+function round(order,items,randomize){
+  const regular=[], blocks=[], documents=new Map(), event=[]
+  for(const name of order){
+    const meta=items[name]
+    if(!meta) regular.push(name)
+    else if(meta.folder==='event') event.push(name)
+    else if(meta.folder==='notices'){
+      if(!documents.has(meta.name)) documents.set(meta.name,[])
+      documents.get(meta.name).push(name)
+    }else blocks.push([name])
+  }
+  if(event.length) blocks.push(event)
+  blocks.push(...documents.values())
+  if(randomize) shuffle(regular)
+  const slots=shuffle(blocks.concat(regular.map(()=>null)))
+  let index=0
+  const result=slots.map(block=>block||[regular[index++]])
+  if(result.length>1 && result[0][0]===current){
+    const other=result.findIndex((b,i)=>i>0 && (b[0]===regular[0] || items[b[0]]))
+    if(other>0) result.unshift(result.splice(other,1)[0])
+  }
+  return result.flat()
+}
+const extra=document.querySelector('#extra')
+let overlayKey=''
+function overlay(meta){
+  const key=JSON.stringify([meta?.corner,meta?.text,meta?.logo,meta?.folder])
+  if(!extra || key===overlayKey) return
+  overlayKey=key
+  extra.replaceChildren()
+  extra.hidden=true
+  if(!meta?.corner) return
+  extra.dataset.corner=meta.corner
+  if(meta.logo){
+    extra.className='logo-plate'
+    extra.dataset.style='soft'
+    const img=new Image()
+    img.alt=''
+    img.onload=()=>{if(key===overlayKey){extra.replaceChildren(img);extra.hidden=false}}
+    img.onerror=()=>{if(key===overlayKey) overlayKey=''}
+    img.src='/logo?folder='+encodeURIComponent(meta.folder)+'&v='+meta.logo
+  }else if(meta.text){
+    extra.className='eventTitle'
+    extra.textContent=meta.text
+    extra.hidden=false
+  }
+}
+function playback(s,meta){
+  if(!meta?.seconds) return s
+  return {...s,seconds:meta.seconds,...(meta.name.toLowerCase().endsWith('.pdf')?
+    {fit:'contain',backdrop:'solid',motion:false}: {})}
+}
 let videoEndedAt, motion, motionKey, stalled, progress
 const effects={
   fade:[{opacity:0},{opacity:1}],
@@ -154,10 +208,12 @@ async function prepare(src,video,s) {
 async function tick() {
   const response=await fetch('/state',{signal:AbortSignal.timeout(6000)})
   if (!response.ok) return
-  const {settings:s,images,videos,version:v,logo}=await response.json()
+  const {settings:base,images,videos,version:v,logo,items={}}=await response.json()
   if (version && version!==v) return location.reload()
   version=v
   updateLogo(logo)
+  const s=playback(base,items[current])
+  if(current && items[current]) overlay(items[current])
   const vertical=s.rotation%180!==0
   screenBox.style.width=vertical?'100vh':'100vw'
   screenBox.style.height=vertical?'100vw':'100vh'
@@ -177,13 +233,21 @@ async function tick() {
     videoEndedAt=null
     stage.replaceChildren()
     current=null
+    if(overlayKey) overlay(null)
     queue=[]
     return
   }
+  const mixed=Object.keys(items).length>0
   const key=JSON.stringify([order,s.shuffle])
   if (key!==previous) {
     previous=key
     queue=[]
+    // Finish the active block even if other folders change while playing.
+    const active=items[current]
+    if(active && (active.folder==='event'||active.folder==='notices')){
+      queue=order.slice(order.indexOf(current)+1).filter(id=>items[id]?.folder===active.folder &&
+        (active.folder==='event'||items[id].name===active.name))
+    }
     bad.clear()
   }
   if(emptyTimer){clearTimeout(emptyTimer);emptyTimer=null}
@@ -205,19 +269,23 @@ async function tick() {
     }
   }
   const index=order.indexOf(current)+1
-  if (s.shuffle && !queue.length) queue=shuffle(order.slice())
-  const candidates=changed?[current]:(s.shuffle?queue:order.slice(index).concat(order.slice(0,index)))
+  if (!queue.length && !changed && (mixed||s.shuffle)) queue=mixed?round(order,items,s.shuffle):shuffle(order.slice())
+  const candidates=changed?[current]:((s.shuffle||mixed)?queue:order.slice(index).concat(order.slice(0,index)))
   while (candidates.length) {
     const name=candidates.shift()
-    const src='/image/'+encodeURIComponent(name)+'?v='+images[name]
+    const meta=items[name]
+    const src='/image/'+encodeURIComponent(meta?.name||name)+'?'+
+      (meta?'folder='+meta.folder+'&page='+meta.page+'&':'')+'v='+images[name]
+    const options=playback(base,meta)
     if (bad.get(src)>now) continue
-    const next=await prepare(src,videos[name]==='ready',s)
+    const next=await prepare(src,videos[name]==='ready',options)
     if (!next) {
       bad.set(src,now+15000)
       if (changed) { current=null; signature=null }
       continue
     }
-    swap(next,s)
+    if(meta || overlayKey) overlay(meta)
+    swap(next,options)
     current=name
     signature=images[name]
     started=stalled=Date.now()

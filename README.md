@@ -1,6 +1,32 @@
-# picture_frame · 1.5.0
+# picture_frame · 1.6.0
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## Upgrade auf 1.6.0
+
+Auf einem bereits eingerichteten Bilderrahmen einmal vor dem Dashboard-Update ausführen. Die Neuinstallation bringt die Pakete mit.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y python3-cryptography poppler-utils
+```
+
+Danach **Einstellungen → Gerät → GitHub-Update starten**. Die Caddy-Konfiguration und WSS 1.0.1 bleiben unverändert.
+
+### Anmeldung merken
+
+Die HTTPS-Web-App bietet **30 Tage angemeldet bleiben**. Auf dem eigenen Gerät aktiviert lassen, auf gemeinsam genutzten Geräten abwählen. Die App hinterlegt einen nicht exportierbaren privaten Geräteschlüssel in IndexedDB. Der Pi speichert den öffentlichen Schlüssel und das Ablaufdatum beim Konto. Die normale Sitzung läuft bis zu zwölf Stunden. Beim erneuten Öffnen wird bei Bedarf eine neue Sitzung per signierter Einmalabfrage eingerichtet. Pro Konto sind bis zu zwölf Geräte hinterlegt. Bei Abmeldung wird das Gerät entfernt, beim Passwort- oder Rollenwechsel werden alle Geräte des Kontos abgemeldet. Nach Verlust eines Geräts sofort das Kennwort ändern. Lokaler HTTP-Zugriff unterstützt nur die bisherige Sitzung.
+
+### Ordner
+
+- **Allgemein** enthält die bisherigen Medien. Bestehende Upload-Konten laden nur hier hoch.
+- **Einstellungen → Ordner → + Gruppe** legt bis zu sechs Gruppen an. Gruppenname und Login sind identisch (1–40 Zeichen, auch Umlaute und Leerzeichen). Passwort mit 12–100 Zeichen und Logo (PNG, JPEG oder WebP) auswählen. **Bearbeiten** erlaubt Umbenennen, Logo- und Positionswechsel sowie ein neues Kennwort. Leere Datei- und Passwortfelder behalten die bisherigen Werte. Das Löschen entfernt Konto und Gruppe aus der Wiedergabe. Die Dateien bleiben im geschützten Verzeichnis `/var/lib/picture-frame/archiv` und belegen weiter Speicherplatz.
+- **Mediathek** bietet Admins die Ordnerauswahl. Ein Gruppenkonto sieht nur den eigenen Ordner und darf dort hochladen und löschen. Für eine gleichnamige Datei zuerst die alte löschen. Admins können die Reihenfolge am Desktop ändern.
+- **Event** wird einmal pro Durchlauf als zusammenhängende Folge an einer zufälligen Stelle eingefügt. Die Reihenfolge entspricht der Mediathek (neue Einträge nach Dateiname). Eventname und Position unter **Ordner** speichern. Ein leerer Titel blendet den Text aus.
+- **Ankündigungen** nimmt auch unverschlüsselte PDFs bis 40 MiB und 50 Seiten an. Jede PDF-Seite wird beim Upload lokal in ein Bild umgewandelt und in Seitenfolge vollständig angezeigt. Die Vorschau zeigt Seite 1. Anzeigedauer pro Foto oder PDF-Seite separat von 1 bis 86400 Sekunden, voreingestellt 20. Videos spielen wie in den anderen Ordnern bis zum Ende.
+- Die Diashow streut Gruppenmedien einzeln und Ankündigungen dokumentweise zufällig ein. Die Reihenfolge der allgemeinen Medien bleibt bei ausgeschalteter Zufallswiedergabe erhalten. Das Hauptlogo bleibt sichtbar. Seine Ecke ist bei den Gruppen- und Eventpositionen ausgeblendet. Bei nachträglichen Konflikten wechselt die Zusatzanzeige automatisch auf die gegenüberliegende Seite.
+
+Die neuen Ordner liegen unter `/var/lib/picture-frame/ordner`, die bisherigen Dateien bleiben unter `/var/lib/picture-frame/bilder`. PDFs über die Mediathek hochladen. Bei Sicherungen das gesamte Datenverzeichnis einschließlich `pdf-seiten` und `users.json` schützen und gemeinsam sichern.
 
 ## Als Web-App installieren
 
@@ -100,7 +126,7 @@ Der Installer installiert Debian-Pakete, prüft die Anwendung mit temporären Te
 
 1. Im selben Netz `http://bilderrahmen.local` oder `http://IP-DES-PI` öffnen. Den tatsächlichen Namen zeigt die Installation, die IP liefert `hostname -I`.
 2. Einrichtungscode, frei gewählten Admin-Namen und Passwort eingeben. Den Code kann man vor der Einrichtung mit `sudo cat /var/lib/picture-frame/setup-code` nachlesen. Nach erfolgreicher Anlage wird er gelöscht.
-3. Benutzernamen bestehen aus 2 bis 32 Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich. Mit Buchstabe oder Ziffer beginnen. Passwortlänge 12 bis 100 Zeichen.
+3. Reguläre Benutzernamen bestehen aus 2 bis 32 Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich. Mit Buchstabe oder Ziffer beginnen. Passwortlänge 12 bis 100 Zeichen.
 4. Dateien auf die gestrichelte Fläche ziehen oder diese zur Dateiauswahl antippen. Die Uploads laufen nacheinander. Videos werden anschließend automatisch vorbereitet.
 
 **Netzwerkgrenze** Das Dashboard verwendet HTTP ohne Transportverschlüsselung. Nur in einem vertrauenswürdigen, abgeschotteten LAN verwenden. Keine Portweiterleitung ins Internet. Für entfernten Zugriff VPN oder HTTPS mit einem geeigneten Reverse Proxy einsetzen. Das lokale Display vertraut ausschließlich auf die Loopback-Verbindung mit dem lokalen Host-Header. Port 8080 nicht über einen Proxy unter diesem Host-Header weiterreichen.
@@ -143,15 +169,15 @@ Die Vorschau zeigt die gewählte Position im Quer- oder Hochformat. **Logo speic
 
 ## Rechte und Bedienung
 
-| Funktion | Admin | User |
-| --- | --- | --- |
-| Neue Dateien hochladen | Ja | Ja |
-| Vorhandene Dateien ersetzen oder löschen | Ja | Nein |
-| Mediathek und Vorschau öffnen | Ja | Nein |
-| Sortieren und Anzeige konfigurieren | Ja | Nein |
-| Benutzer anlegen und entfernen | Ja | Nein |
-| Eigenes Passwort und Darstellung ändern | Ja | Ja |
-| Neustart, Gerätename, Lüfterprofil, Update | Ja | Nein |
+| Funktion | Admin | User | Gruppe |
+| --- | --- | --- | --- |
+| Neue Dateien hochladen | Alle Ordner | Allgemein | Eigene Gruppe |
+| Ersetzen | Ja | Nein | Nein |
+| Löschen und Vorschau | Alle Ordner | Nein | Eigene Gruppe |
+| Sortieren und Anzeige konfigurieren | Ja | Nein | Nein |
+| Konten und Gruppen verwalten | Ja | Nein | Nein |
+| Eigenes Passwort und Darstellung ändern | Ja | Ja | Ja |
+| Neustart, Gerätename, Lüfterprofil, Update | Ja | Nein | Nein |
 
 Unter **Einstellungen → Benutzer** die Rolle Admin oder User beim Anlegen wählen oder in der Kontoliste ändern. User ist vorausgewählt und entspricht dem bisherigen Upload-Konto. Die bisherigen Kennwörter bleiben beim Rollenwechsel erhalten. Admins können weitere Admins anlegen. Das bei der Einrichtung angelegte Hauptkonto ist immer Admin. Es wird in der Benutzerverwaltung weder aufgelistet noch zur Änderung oder Löschung freigegeben. Bei alten Installationen ohne Markierung übernimmt das erste noch vorhandene Admin-Konto in der gespeicherten Reihenfolge diese Funktion. Ein zusätzliches Konto kann sich nicht selbst löschen. Nur Admins dürfen Rollen zuweisen. Änderungen der Rolle und Löschungen beenden laufende Sitzungen des betroffenen Kontos. Medien bleiben erhalten. Neue Dateien erscheinen ohne Freigabeschritt auf dem TV. Nur vertrauenswürdige Personen einladen. Sitzungen enden spätestens nach zwölf Stunden oder bei Neustart des Servers.
 

@@ -122,4 +122,60 @@ async function verifyTiming(source){
 }
 
 const source=require('fs').readFileSync('web/show.js','utf8')
-Promise.all([verifyPlayer(source),verifyTiming(source)]).then(([a,b])=>console.log((a+b)+' player checks passed')).catch(error=>{console.error(error);process.exitCode=1})
+async function verifyFolders(source){
+  let clock=0
+  const screen={style:{}},stage={style:{},append(node){this.lastChild=node}},extra={dataset:{},replaceChildren(child){this.lastChild=child;this.textContent=''}}
+  class Media{
+    constructor(){this.tagName='IMG';this.style={}}
+    append(){} remove(){} async decode(){}
+    set src(value){this.url=value;this.onload?.()}
+    get src(){return this.url}
+  }
+  const doc={getElementById:()=>null,querySelector:s=>s==='#extra'?extra:s==='main'?stage:screen,
+    body:{style:{}},createElement:()=>new Media()}
+  const settings={seconds:4,rotation:0,order:['g'],transition:'cut',duration:0,gap:0}
+  const items={g:{folder:'abc',name:'test.jpg',page:1,logo:'x',corner:'bl'},
+    e1:{folder:'event',name:'one.jpg',page:1,corner:'bc',text:'Sommerfest'},
+    e2:{folder:'event',name:'two.jpg',page:1,corner:'bc',text:'Sommerfest'},
+    p:{folder:'notices',name:'info.pdf',page:1,seconds:20}}
+  let state={settings,items,images:{g:'1',e1:'2',e2:'3',p:'4'},videos:{},version:'1'}
+  const tick=new Function('document','Image','fetch','AbortSignal','Date','setTimeout',source.slice(0,source.lastIndexOf('loop()'))+';return tick')(
+    doc,Media,async()=>({ok:true,json:async()=>state}),{timeout(){}},{now:()=>clock},()=>{})
+  await tick()
+  if(extra.hidden || extra.dataset.corner!=='bl' || !extra.lastChild.src.includes('folder=abc')) throw Error('group logo')
+  settings.order=['e1','e2']
+  await tick()
+  if(extra.textContent!=='Sommerfest'||extra.dataset.corner!=='bc'||!stage.lastChild.media.src.includes('one.jpg')) throw Error('event start')
+  clock+=4001
+  await tick()
+  if(!stage.lastChild.media.src.includes('two.jpg')) throw Error('event end')
+  settings.order=['p']
+  await tick()
+  if(!extra.hidden) throw Error('stale logo')
+  settings.order=['p','g']
+  clock+=10000
+  await tick()
+  if(!stage.lastChild.media.src.includes('info.pdf')) throw Error('short PDF')
+  clock+=10001
+  await tick()
+  if(!stage.lastChild.media.src.includes('test.jpg')) throw Error('notice end')
+}
+function verifyMix(){
+  const {round,playback}=new Function('document',source.slice(0,source.lastIndexOf('loop()'))+';return {round,playback}')({getElementById(){},querySelector(){}})
+  const items={g1:{folder:'one'},g2:{folder:'two'},e1:{folder:'event'},e2:{folder:'event'},
+    p1:{folder:'notices',name:'A.PDF',seconds:25},p2:{folder:'notices',name:'A.PDF',seconds:25}}
+  const order=['a','b','c',...Object.keys(items)]
+  const variations=new Set()
+  for(let i=0;i<100;i++){
+    const list=round(order,items,false)
+    if(list.length!==order.length || new Set(list).size!==list.length ||
+        list.indexOf('e2')!==list.indexOf('e1')+1 || list.indexOf('p2')!==list.indexOf('p1')+1 ||
+        list.filter(id=>!items[id]).join('')!=='abc') throw Error('folder block order')
+    variations.add(list.indexOf('e1'))
+  }
+  if(variations.size<2) throw Error('event placement')
+  const s=playback({seconds:10,motion:true,fit:'cover'},items.p1)
+  if(s.seconds!==25 || s.motion || s.fit!=='contain') throw Error('PDF presentation')
+}
+verifyMix()
+Promise.all([verifyPlayer(source),verifyTiming(source),verifyFolders(source)]).then(([a,b])=>console.log((a+b)+' player checks passed')).catch(error=>{console.error(error);process.exitCode=1})

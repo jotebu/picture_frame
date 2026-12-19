@@ -7,8 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg python3-dbus python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common nftables iproute2
-      - run: pip install fastapi uvicorn pillow httpx aiohttp
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils ffmpeg python3-dbus python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common nftables iproute2
+      - run: pip install cryptography fastapi uvicorn pillow httpx aiohttp
       - run: python -m unittest -v test_frame test_remote
       - run: /usr/bin/python3 -m unittest -v test_wifi
       - run: for file in web/*.js; do node --check "$file"; done

@@ -42,7 +42,7 @@
 <div class="row"><button id="passCancel" type="button">Abbrechen</button><button class="primary">Speichern</button></div>
 </form></dialog>
 <form id="login"><h2 id="heading">Anmelden</h2><label id="first" hidden>Einrichtungscode vom Pi<input id="code" autocomplete="off"></label>
-<label>Benutzername<input id="username" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary" id="submitLogin">Anmelden</button></form>
+<label>Benutzername<input id="username" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><label id="rememberRow" hidden><input type="checkbox" id="remember">30 Tage angemeldet bleiben</label><button class="primary" id="submitLogin">Anmelden</button></form>
 <dialog id="viewer" aria-label="Medienvorschau">
   <div class="row"><button id="viewerClose" aria-label="Schließen" autofocus>✕</button>
     <strong id="viewerCount" aria-live="polite"></strong>
@@ -56,7 +56,7 @@
 </dialog>
 <main hidden>
 <nav id="categories" aria-label="Einstellungen" hidden>
-<button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button id="systemTab" data-page="system">Gerät</button>
+<button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="collections">Ordner</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button id="systemTab" data-page="system">Gerät</button>
 </nav>
 <section id="library" hidden class="surface">
 <div class="row"><div><h2 id="mediaTitle">Fotos und Videos</h2><p id="uploadHint" hidden>Lade neue Dateien hoch. Bereits vorhandene Dateien bleiben erhalten.</p></div>
@@ -67,7 +67,7 @@
 </button>
 <div class="librarySpace"><div class="row"><strong>Speicher</strong><span id="libraryPercent"></span></div>
 <progress id="libraryBar" max="100" aria-label="Speicherbelegung"></progress></div>
-<div id="panel" hidden><div class="row"><span id="count"></span><button id="refresh" aria-label="Aktualisieren"><span>Aktualisieren</span></button></div>
+<div id="panel" hidden><div class="row"><select id="folderSelect" aria-label="Medienordner" hidden></select><span id="count"></span><button id="refresh" aria-label="Aktualisieren"><span>Aktualisieren</span></button></div>
 <section id="gallery" tabindex="0" aria-label="Fotos und Videos in der Mediathek"></section></div></section>
 <form id="settings" class="surface" hidden><h2>Wiedergabe</h2><div class="grid">
 <label>Bilddauer (s)<input type="number" id="seconds" min="1" max="86400" required></label>
@@ -86,6 +86,25 @@
 <label>Bildbewegung<select id="motion"><option value="false">Statisch</option><option value="true">Ken Burns · Zoom und Schwenk</option></select></label>
 <label>Videoton<select id="sound"><option value="false">Stumm</option><option value="true">Ton über Systemausgabe</option></select></label>
 </div><p>Videos laufen bis zum Ende. Während der zusätzlichen Standzeit bleibt das letzte Bild sichtbar. Nur „Über Schwarz“ blendet über Schwarz. Ken Burns beschneidet den Bildrand leicht.</p><button class="primary">Anzeige speichern</button></form>
+<section class="surface" id="collections" hidden>
+<div class="row"><h2>Gruppen</h2><button class="primary" id="addGroup" aria-label="Gruppe anlegen">+ Gruppe</button></div>
+<div id="groupList"></div>
+<form id="groupEdit" hidden>
+<div class="grid">
+<label>Gruppenname und Login<input id="groupName" maxlength="40" autocomplete="off" required></label>
+<label>Passwort<input type="password" id="groupPassword" minlength="12" maxlength="100" autocomplete="new-password"></label>
+<label>Logo<input type="file" id="groupLogo" accept=".jpg,.jpeg,.png,.webp"></label>
+<label>Logo-Position<select id="groupPosition" required></select></label>
+</div>
+<div class="row"><button type="button" id="cancelGroup">Abbrechen</button><button class="primary">Speichern</button></div>
+</form>
+<form id="programForm">
+<h2>Event</h2><div class="grid">
+<label>Eventname<input id="eventTitle" maxlength="80" placeholder="z. B. Sommerfest"></label>
+<label>Textposition<select id="eventPosition" required></select></label></div>
+<h2>Ankündigungen</h2>
+<label>Anzeigedauer je Bild oder PDF-Seite (Sekunden)<input id="noticeSeconds" type="number" min="1" max="86400" required></label>
+<button class="primary">Speichern</button></form></section>
 <form id="branding" class="surface" hidden>
 <h2>Logo auf dem Fernseher</h2>
 <p>Die Einblendung bleibt bei Bildern, Videos und Pausen sichtbar. Änderungen werden erst mit „Logo speichern“ auf dem Fernseher angezeigt.</p>

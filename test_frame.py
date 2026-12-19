@@ -1,4 +1,5 @@
 import io
+import importlib.util
 import os
 import subprocess
 import tempfile
@@ -143,6 +144,86 @@ class FrameTests(unittest.TestCase):
                 self.assertIsNotNone(image.getbbox())
                 self.assertGreater(len(set(image.resize((16,16)).getdata())), 4)
         self.assertEqual(self.client.get(url+"4096").status_code, 404)
+
+    @unittest.skipUnless(importlib.util.find_spec("cryptography"), "python3-cryptography")
+    def test_device_login(self):
+        import base64
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        key = ec.generate_private_key(ec.SECP256R1())
+        public = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+        login = lambda body: self.client.post("/login", headers={"x-frame":"login"}, json=body)
+        first = login(dict(self.credentials,public_key=base64.b64encode(public).decode()))
+        first.raise_for_status()
+        device = first.json()["device"]
+        def proof():
+            nonce = self.client.get("/health?device="+device).json()["challenge"]
+            sig = key.sign(nonce.encode(),ec.ECDSA(hashes.SHA256()))
+            raw = b"".join(x.to_bytes(32, "big") for x in utils.decode_dss_signature(sig))
+            return dict(username="andy",password="",device=device,signature=base64.b64encode(raw).decode())
+        body = proof()
+        session = login(body)
+        session.raise_for_status()
+        self.assertEqual(login(body).status_code,401)
+        self.client.post("/logout", headers={"x-frame": session.json()["token"]}).raise_for_status()
+        self.assertEqual(login(proof()).status_code,401)
+        self.assertEqual(self.client.get("/me",headers={"x-frame": first.json()["token"]}).status_code,401)
+
+    def test_z_group_access(self):
+        buf = io.BytesIO()
+        Image.new("RGB",(32,32),"orange").save(buf,"PNG")
+        png = buf.getvalue()
+        def create(name, corner="tl"):
+            payload = app.json.dumps(dict(name=name,password="test-group-secret")).encode()+b"\n"+png
+            return self.client.put("/logo?folder=new&corner="+corner,headers=self.auth,content=payload)
+        self.client.put("/logo?corner=tr",headers=self.auth,content=png).raise_for_status()
+        self.assertEqual(create("Test","tr").status_code,409)
+        self.assertEqual(create("../Test").status_code,400)
+        ids = [create(name).json()["folder"] for name in ("Bären 1","Rot","Gelb","Blau","Grün","Rosa")]
+        self.assertEqual(create("Siebte").status_code,409)
+        self.assertTrue((app.DATA/"ordner"/"Bären 1").is_dir())
+        login = self.client.post("/login",headers={"x-frame":"login"},
+                                 json=dict(username="Bären 1",password="test-group-secret"))
+        group = {"x-frame":login.json()["token"]}
+        self.assertEqual(self.client.get("/me",headers=group).json()["folder"],ids[0])
+        own = "?folder="+ids[0]
+        self.client.put("/image/test.png"+own,headers=group,content=png).raise_for_status()
+        self.client.get("/preview/test.png"+own,headers=group).raise_for_status()
+        listing = self.client.get("/manage"+own,headers=group).json()
+        self.assertEqual(listing["settings"]["order"],["test.png"])
+        self.assertNotIn("users",listing)
+        self.assertNotIn("folders",listing)
+        for folder in ("",ids[1],"event","notices",".."):
+            query = "?folder="+folder
+            for method,path in (("PUT","/image/test.png"),("DELETE","/image/test.png"),
+                                ("GET","/preview/test.png"),("GET","/manage")):
+                self.assertEqual(self.client.request(method,path+query,headers=group).status_code,403)
+        self.assertEqual(self.client.put("/settings",headers=group,json={}).status_code,403)
+        self.assertEqual(self.client.delete("/logo"+own,headers=group).status_code,403)
+        self.client.put("/logo?corner=tl",headers=self.auth).raise_for_status()
+        meta = next(v for v in app.playlist()["items"].values() if v["folder"]==ids[0])
+        self.assertNotEqual(meta["corner"],"tl")
+        self.client.delete("/image/test.png"+own,headers=group).raise_for_status()
+        for key in ids:
+            self.client.delete("/logo?folder="+key,headers=self.auth).raise_for_status()
+        self.assertEqual(self.client.get("/me",headers=group).status_code,401)
+        self.assertFalse((app.DATA/"ordner"/"Bären 1").exists())
+        self.client.delete("/logo",headers=self.auth).raise_for_status()
+
+    @unittest.skipUnless(app.shutil.which("pdftoppm") and app.shutil.which("pdfinfo"), "poppler-utils")
+    def test_z_notices(self):
+        buf = io.BytesIO()
+        Image.new("RGB",(70,90),"red").save(buf,"PDF",save_all=True,
+                                            append_images=[Image.new("RGB",(70,90),"green")])
+        self.assertEqual(self.client.put("/image/a.pdf",headers=self.auth,content=buf.getvalue()).status_code,400)
+        url = "/image/a.pdf?folder=notices"
+        self.client.put(url,headers=self.auth,content=buf.getvalue()).raise_for_status()
+        self.client.put("/settings?section=program",headers=self.auth,json={"announcement_seconds":37}).raise_for_status()
+        items = [m for m in app.playlist()["items"].values() if m["folder"]=="notices"]
+        self.assertEqual([m["page"] for m in items],[1,2])
+        self.assertEqual(items[0]["seconds"],37)
+        self.client.get(url+"&page=2",headers=self.auth).raise_for_status()
+        self.client.delete(url,headers=self.auth).raise_for_status()
 
     def test_ui_version(self):
         page = self.client.get("/")
