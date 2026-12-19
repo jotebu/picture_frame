@@ -202,7 +202,15 @@ function discardSlide(name){
   slide.node.remove()
   if(slide.url) URL.revokeObjectURL(slide.url)
 }
-function loadSlide(name){
+// "|" is excluded by target() and never sent as part of the filename.
+function viewerOrder(){
+  const files=model?.settings.order || []
+  if(model?.folder!=='notices') return files
+  return files.flatMap(name=>Array.from({length:model.pdfPages?.[name]||1},
+    (_,i)=>i?name+'|'+(i+1):name))
+}
+function loadSlide(key){
+  const [name,page='1']=key.split('|')
   const node=document.createElement('div'), photo=new Image(), status=document.createElement('span')
   node.className='viewerSlide'
   photo.className='viewerPhoto'
@@ -211,14 +219,14 @@ function loadSlide(name){
   node.append(photo,status)
   track.append(node)
   const slide={node}
-  slides.set(name,slide)
+  slides.set(key,slide)
   const state=model.videos[name]
   status.textContent=state==='pending'?'Video wird vorbereitet …':
     state==='error'?'Konvertierung fehlgeschlagen':'Wird geladen …'
   if(state!=='pending' && state!=='error'){
-    api('/preview/'+encodeURIComponent(name)+'?large=true&folder='+model.folder).then(blob=>{
-      if(slides.get(name)!==slide) return
-      photo.onload=()=>{status.textContent=state?'▶ Videovorschau':/[.]pdf$/i.test(name)?'PDF · Seite 1':''}
+    api('/preview/'+encodeURIComponent(name)+'?large=true&folder='+model.folder+'&page='+page).then(blob=>{
+      if(slides.get(key)!==slide) return
+      photo.onload=()=>{status.textContent=state?'▶ Videovorschau':''}
       photo.onerror=()=>{status.textContent='Keine Vorschau'}
       photo.src=slide.url=URL.createObjectURL(blob)
     }).catch(()=>{status.textContent='Keine Vorschau'})
@@ -242,13 +250,15 @@ function closeViewer(){
   $('viewerName').textContent=''
 }
 function showMedia(name,reload=false){
-  const order=model?.settings.order || []
+  const order=viewerOrder()
   const i=order.indexOf(name)
-  if(!phone.matches || !['admin','group'].includes(role) || i<0) return closeViewer()
+  const [file,page='1']=name.split('|')
+  if((!phone.matches && model?.folder!=='notices') || !['admin','group'].includes(role) || i<0) return closeViewer()
   resetPhoto(reload)
   viewed=name
-  $('viewerName').textContent=name
-  $('viewerCount').textContent=(i+1)+' / '+order.length
+  $('viewerName').textContent=file
+  $('viewerCount').textContent=/[.]pdf$/i.test(file)?'PDF · Seite '+page+' / '+(model.pdfPages?.[file]||1):
+    (model.settings.order.indexOf(file)+1)+' / '+model.settings.order.length
   $('viewerPrev').disabled=i===0
   $('viewerNext').disabled=i===order.length-1
   if(!viewer.open) viewer.showModal()
@@ -264,7 +274,7 @@ function showMedia(name,reload=false){
   }
 }
 function neighbor(delta){
-  const order=model.settings.order
+  const order=viewerOrder()
   return order[order.indexOf(viewed)+delta]
 }
 function stepMedia(delta){
@@ -286,7 +296,7 @@ $('viewerPrev').onclick=()=>stepMedia(-1)
 $('viewerNext').onclick=()=>stepMedia(1)
 $('viewerUpload').onclick=()=>{closeViewer();$('dropZone').click()}
 $('viewerDelete').onclick=run(async()=>{
-  const name=viewed
+  const name=viewed.split('|')[0]
   if(!name || !confirm(name+' dauerhaft löschen?')) return
   closeViewer()
   await api('/image/'+encodeURIComponent(name)+'?folder='+model.folder,'DELETE')
@@ -568,7 +578,7 @@ async function refresh(full=false) {
     }
   }
   const order=data.settings.order
-  const hash=JSON.stringify([folder,order,data.images,data.videos])
+  const hash=JSON.stringify([folder,order,data.images,data.videos,data.pdfPages])
   if (hash===stamp) return
   stamp=hash
   if(viewer.open) showMedia(viewed,true)
@@ -579,13 +589,15 @@ async function refresh(full=false) {
   order.forEach((name,i)=>{
     const card=document.createElement('article')
     const img=document.createElement('img')
+    if(folder==='notices') card.className='noticeCard'
+    if(/[.]pdf$/i.test(name)) img.className='pdfThumb'
     img.alt=name
     img.dataset.folder=data.folder
     const caption=document.createElement('strong')
     caption.textContent=(i+1)+' · '+name
     caption.title=name
     const label=document.createElement('small')
-    label.textContent=/[.]pdf$/i.test(name)?'PDF':({ready:'▶ Video',pending:'Wird vorbereitet …',error:'Konvertierung fehlgeschlagen'})[data.videos[name]]||'Foto'
+    label.textContent=/[.]pdf$/i.test(name)?(data.pdfPages?.[name]>1?'PDF · '+data.pdfPages[name]+' Seiten':'PDF'):({ready:'▶ Video',pending:'Wird vorbereitet …',error:'Konvertierung fehlgeschlagen'})[data.videos[name]]||'Foto'
     const move=async delta=>{
       const list=order.slice()
       list.splice(i,1)

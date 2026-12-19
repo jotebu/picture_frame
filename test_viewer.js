@@ -50,3 +50,23 @@ ui.closeViewer()
 old.onfinish()
 assert.equal(ui.slides.size,0)
 assert.equal(ui.name,'')
+
+model.folder='notices'
+model.settings.order=['A.PDF','B.jpg']
+model.pdfPages={'A.PDF':2}
+ui.reduceMotion.matches=true
+ui.showMedia('A.PDF')
+assert.equal($('viewerCount').textContent,'PDF · Seite 1 / 2')
+drag(-160)
+assert.equal($('viewerCount').textContent,'PDF · Seite 2 / 2')
+assert.equal($('viewerName').textContent,'A.PDF')
+drag(-160)
+assert.equal(ui.name,'B.jpg')
+ui.closeViewer()
+const requests=[]
+const desktop=build($,model,()=>({matches:false,addEventListener(){}}),{createElement:element},element,
+  url=>{requests.push(url);return new Promise(()=>{})},f=>f,'admin',{})
+desktop.showMedia('A.PDF')
+assert.ok($('viewer').open)
+assert.ok(requests.includes('/preview/A.PDF?large=true&folder=notices&page=2'))
+desktop.closeViewer()
