@@ -52,7 +52,7 @@ with sync_playwright() as pw:
                 document.getElementById('groupList').innerHTML = '<div class="groupRow"><img><strong>Schmetterlingsgruppe</strong><button>Bearbeiten</button><button>Löschen</button></div>'
                 document.getElementById('remoteServer').textContent = 'a'.repeat(90)
             }""")
-            for section in ("library", "settings", "branding", "collections", "network", "members", "system"):
+            for section in ("library", "settings", "branding", "collections", "network", "members", "system", "protocol"):
                 page.evaluate("""id => {
                     const library = id === 'library'
                     for (const el of document.querySelectorAll('main .surface')) el.hidden = el.id !== id
@@ -62,6 +62,13 @@ with sync_playwright() as pw:
                     document.querySelector('#pageTitle').textContent = library ? 'Mediathek' : 'Einstellungen'
                 }""", section)
                 check(page, section, width)
+                if section == "protocol":
+                    page.evaluate("""() => {
+                        const li=document.createElement('li')
+                        li.innerHTML='<time>12:34:56</time><span>'+ 'A'.repeat(160) +
+                          '<small>Ankündigungen</small></span><strong>Übersprungen</strong>'
+                        document.getElementById('logEntries').append(li)
+                    }""")
                 if section == "library":
                     picker = page.locator("#folderSelect").bounding_box()
                     icon = page.locator("#refresh").bounding_box()
@@ -102,6 +109,39 @@ with sync_playwright() as pw:
                         return ok
                     }""", section), (width, section)
             page.close()
+        page = browser.new_page()
+        page.set_content(html)
+        admin = (web / "admin.js").read_text()
+        groups = admin[admin.index("let folder="):admin.index("function programFields")]
+        logs = admin[admin.index("let logBusy="):admin.index("setInterval(refreshLog")]
+        page.evaluate("""async () => {
+            const $=id=>document.getElementById(id)
+            const token='abc',role='admin', model={folders:{}}, calls=[]
+            const api=async(url,method,file)=>{
+              calls.push([url,JSON.parse((await file.text()).split(String.fromCharCode(10))[0])])
+              return {folder:'fox'}
+            }
+            const refresh=async()=>{model.folders.fox={name:'Füchse',corner:'br',logo:'1'}}
+            """ + groups + logs + """
+            $('addGroup').click()
+            $('groupName').value='Füchse'
+            $('groupName').dispatchEvent(new Event('change'))
+            await groupSession.chain
+            $('groupPosition').value='bl'
+            $('groupPosition').dispatchEvent(new Event('change'))
+            await groupSession.chain
+            if(calls.length!==2 || calls[0][1].name!=='Füchse' ||
+              calls[1][0]!=='/logo?folder=fox&corner=bl') throw Error('autosave')
+            logHistory=[{id:1,mode:'Liste',status:'done',plan:[['n','Ankündigungen','Info.pdf',1,3]],
+              events:[1,2,3].map(at=>({at,item:'n',duration:1200,kind:'show'}))}]
+            drawLog()
+            if(!$('logSummary').textContent.includes('Vollständig') ||
+              !$('logAudit').textContent.includes('3/3')) throw Error('journal')
+            logHistory[0].events.pop()
+            drawLog()
+            if(!$('logSummary').textContent.includes('Abweichungen')) throw Error('missing notice')
+        }""")
+        page.close()
         # The local splash must stay up while the server is unavailable.
         page = browser.new_page(viewport={"width": 1280, "height": 720})
         def player(route):

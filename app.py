@@ -1,5 +1,7 @@
 """picture_frame – single-worker LAN service."""
 from functools import lru_cache
+import sqlite3
+from contextlib import closing
 import base64
 import ipaddress
 import hashlib
@@ -383,7 +385,7 @@ def playlist():
             data = catalog(False, folder)
             for name in data["settings"]["order"]:
                 revision = data["images"][name]
-                meta = dict(folder=folder, name=name)
+                meta = dict(folder=folder, name=name, folderName=info["name"])
                 if folder == "event":
                     meta.update(text=cfg["event_name"], corner=position(cfg["event_position"], result["logo"]))
                 elif folder == "notices":
@@ -822,8 +824,93 @@ def set_remote(data: RemoteSettings, request: Request):
         return remote_status(request)
 
 
+# Only the local TV player writes the journal. Keep it separate from /state,
+# which is also polled by clients and is not evidence of a displayed frame.
+class PlaybackEntry(BaseModel):
+    session: str
+    run: int
+    seq: int
+    at: int
+    elapsed: int
+    kind: Literal["show", "skip", "end"]
+    item: str = ""
+    mode: str = ""
+    plan: list[tuple[str, str, str, int, int]] | None = None
+    failed: bool = False
+
+
+def journal():
+    db = sqlite3.connect(DATA / "playback.sqlite3", timeout=3)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("""CREATE TABLE IF NOT EXISTS rounds(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT, run INTEGER,
+        started INTEGER, mode TEXT, plan TEXT, status TEXT, UNIQUE(session,run))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS plays(
+        round_id INTEGER REFERENCES rounds(id) ON DELETE CASCADE,
+        seq INTEGER, item TEXT, at INTEGER, elapsed INTEGER, duration INTEGER,
+        kind TEXT, PRIMARY KEY(round_id,seq))""")
+    return db
+
+
+@app.post("/play-log")
+def log_play(request: Request, entry: PlaybackEntry):
+    if (request.client.host != "127.0.0.1" or request.headers.get("host") != "127.0.0.1:8080"
+            or request.headers.get("x-frame") != "kiosk"):
+        raise HTTPException(403)
+    with closing(journal()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id,status FROM rounds WHERE session=? AND run=?",
+                         (entry.session, entry.run)).fetchone()
+        if row and (row["status"] != "live" or db.execute(
+                "SELECT 1 FROM plays WHERE round_id=? AND seq=?", (row["id"], entry.seq)).fetchone()):
+            return True
+        if not row:
+            if not entry.plan or entry.kind == "end":
+                raise HTTPException(409)
+            db.execute("UPDATE rounds SET status='interrupted' WHERE status='live' AND session<>?",
+                       (entry.session,))
+            rid = db.execute("""INSERT INTO rounds(session,run,started,mode,plan,status)
+                VALUES(?,?,?,?,?,'live')""", (entry.session, entry.run, entry.at, entry.mode,
+                                             json.dumps(entry.plan, ensure_ascii=False))).lastrowid
+            db.execute("DELETE FROM rounds WHERE id NOT IN (SELECT id FROM rounds ORDER BY id DESC LIMIT 3)")
+        else:
+            rid = row["id"]
+        if entry.kind != "skip":
+            db.execute("""UPDATE plays SET duration=max(0,?-elapsed), kind=?
+                WHERE duration IS NULL AND round_id IN
+                (SELECT id FROM rounds WHERE session=?)""",
+                       (entry.elapsed, "failed" if entry.failed else "show", entry.session))
+        db.execute("UPDATE rounds SET status='done' WHERE status='live' AND session=? AND id<>?",
+                   (entry.session, rid))
+        if entry.kind == "end":
+            db.execute("UPDATE rounds SET status='interrupted' WHERE id=?", (rid,))
+        else:
+            db.execute("INSERT INTO plays VALUES(?,?,?,?,?,?,?)",
+                       (rid, entry.seq, entry.item, entry.at, entry.elapsed,
+                        0 if entry.kind == "skip" else None, entry.kind))
+    return True
+
+
+def playback_history():
+    with closing(journal()) as db:
+        db.execute("BEGIN")
+        result = []
+        for row in db.execute("SELECT id,started,status,mode,plan FROM rounds ORDER BY id DESC"):
+            events = db.execute("SELECT item,at,duration,kind FROM plays WHERE round_id=? ORDER BY seq",
+                                (row["id"],))
+            result.append(dict(id=row["id"], started=row["started"], status=row["status"],
+                               mode=row["mode"], plan=json.loads(row["plan"]),
+                               events=[dict(event) for event in events]))
+        return result
+
+
 @app.get("/manage")
-def manage(request: Request, folder: str = "", user=Depends(member)):
+def manage(request: Request, folder: str = "", user=Depends(member), history: bool = False):
+    if history:
+        if user["role"] != "admin":
+            raise HTTPException(403)
+        return playback_history()
     with lock:
         access(user, folder)
         listing = catalog(True, folder)

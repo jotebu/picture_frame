@@ -57,7 +57,7 @@
 </dialog>
 <main hidden>
 <nav id="categories" aria-label="Einstellungen" hidden>
-<button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="collections">Gruppen</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button id="systemTab" data-page="system">Gerät</button>
+<button data-page="settings">Anzeige</button><button data-page="branding">Logo</button><button data-page="collections">Gruppen</button><button data-page="network">Netzwerk</button><button data-page="members">Benutzer</button><button id="systemTab" data-page="system">Gerät</button><button data-page="protocol">Protokoll</button>
 </nav>
 <div id="mobileNav"><select id="settingsPage" aria-label="Einstellungsbereich"></select></div>
 <section id="library" hidden class="surface">
@@ -107,7 +107,7 @@
 <label id="groupRemoveRow" hidden><input type="checkbox" id="groupRemove">Gruppenlogo entfernen</label></div>
 <label id="groupPositionRow" hidden>Logo-Position<select id="groupPosition"></select></label>
 </div>
-<div class="row"><button type="button" id="cancelGroup">Abbrechen</button><button class="primary">Speichern</button></div>
+<div class="row"><button type="button" id="cancelGroup">Schließen</button><small id="groupStatus" role="status"></small></div>
 </form>
 </section>
 <form id="branding" class="surface" hidden>
@@ -168,6 +168,11 @@
 <div class="deviceBlock"><h3>Software</h3><p id="versionCheck"></p>
 <p id="status" role="status"></p>
 <div class="row"><button id="updateButton" class="primary" data-action="update">GitHub-Update starten</button><button data-action="reboot">Neu starten</button></div></div>
+</section><section id="protocol" class="surface" hidden>
+<h2>Wiedergabeprotokoll</h2>
+<select id="logRound" aria-label="Durchlauf" hidden></select>
+<p id="logSummary" role="status"></p><div id="logAudit"></div>
+<ol id="logEntries" aria-label="Wiedergaben in zeitlicher Reihenfolge"></ol>
 </section><section id="members" class="surface" hidden><h2>Benutzer</h2>
 <div id="users"></div>
 <form id="newuser"><h3>Neues Konto</h3><div class="grid"><label>Benutzername<input id="newname" autocapitalize="none" spellcheck="false" required autocomplete="off"></label>

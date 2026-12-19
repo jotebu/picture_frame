@@ -38,7 +38,7 @@ function updateLogo(info){
   img.onerror=()=>{if(loadingLogo===info.revision) loadingLogo=null}
   img.src='/logo?v='+encodeURIComponent(info.revision)
 }
-let current, signature, started = 0, queue = [], previous, wasRandom = false, version
+let current, signature, started = 0, queue = [], previous, version
 const bad = new Map()
 function shuffle(items) {
   for (let i=items.length-1; i>0; i--) {
@@ -48,8 +48,8 @@ function shuffle(items) {
   if (items[0]===current && items.length>1) items.push(items.shift())
   return items
 }
-// Keep ordinary photos in their chosen order while distributing group items,
-// complete events and multi-page documents across random slots in each round.
+// Place three waves of notices at the nearest boundaries between media.
+// Count every event photo, but never interrupt an event or split a PDF.
 function round(order,items,randomize){
   const regular=[], blocks=[], documents=new Map(), event=[]
   for(const name of order){
@@ -62,35 +62,77 @@ function round(order,items,randomize){
     }else blocks.push([name])
   }
   if(event.length) blocks.push(event)
-  if(randomize){
-    // Shuffle once per round. Events and documents are indivisible blocks.
-    const media=shuffle(blocks.concat(regular.map(name=>[name])))
-    const docs=shuffle([...documents.values()])
-    const total=3*docs.length
-    const plan=[]
-    let cursor=0
-    for(let i=0;i<total;i++){
-      const before=Math.floor((i+0.5)*media.length/total)
-      while(cursor<before) plan.push(media[cursor++])
-      plan.push(docs[i%docs.length])
-    }
-    while(cursor<media.length) plan.push(media[cursor++])
-    // Protect the round boundary without splitting a PDF or event.
-    if(plan[0]?.[0]===current){
-      const other=plan.findIndex(block=>block[0]!==current)
-      if(other>0) plan.unshift(plan.splice(other,1)[0])
-    }
-    return plan.flat()
-  }
-  blocks.push(...documents.values())
-  const slots=shuffle(blocks.concat(regular.map(()=>null)))
   let index=0
-  const result=slots.map(block=>block||[regular[index++]])
-  if(result.length>1 && result[0][0]===current){
-    const other=result.findIndex((b,i)=>i>0 && (b[0]===regular[0] || items[b[0]]))
-    if(other>0) result.unshift(result.splice(other,1)[0])
+  const media=randomize?shuffle(blocks.concat(regular.map(name=>[name]))):
+    shuffle(blocks.concat(regular.map(()=>null))).map(b=>b||[regular[index++]])
+  if(media[0]?.[0]===current){
+    const other=media.findIndex((b,i)=>i>0 && (randomize||items[b[0]]||items[current]))
+    if(other>0) media.unshift(media.splice(other,1)[0])
   }
-  return result.flat()
+  const docs=shuffle([...documents.values()])
+  if(docs.length>1 && docs[0].includes(current)) docs.push(docs.shift())
+  const count=media.reduce((sum,b)=>sum+b.length,0)
+  const total=3*docs.length, plan=[]
+  let pos=0, shown=0
+  for(let i=0;i<total;i++){
+    const target=(i+.5)*count/total
+    // Keep distinct slots wherever possible, including on very short lists.
+    const minSlot=media.length>=total-1?i:0
+    const maxSlot=media.length>=total-1?media.length-(total-1-i):media.length
+    while(pos<maxSlot && (pos<minSlot || shown+media[pos].length/2<=target)){
+      shown+=media[pos].length
+      plan.push(media[pos++])
+    }
+    plan.push(docs[i%docs.length])
+  }
+  while(pos<media.length) plan.push(media[pos++])
+  if(plan[0]?.[0]===current && plan.length>1){
+    const other=plan.findIndex(b=>b[0]!==current)
+    if(other>0) plan.unshift(plan.splice(other,1)[0])
+  }
+  return plan.flat()
+}
+// Serialize local reports independently of playback. Retries reuse their
+// sequence number, so a lost HTTP response cannot double-count a frame.
+const kiosk=typeof location!=='undefined' && location.host==='127.0.0.1:8080'
+const session=kiosk?crypto.randomUUID():''
+let runId=0, seq=0, snapshot=null, mode='', activeRound=false, videoFailed=false
+let reports=Promise.resolve(), pending=0
+function record(kind,item=''){
+  if(!kiosk || !activeRound || pending>=100) return
+  const body=JSON.stringify({session,run:runId,seq:++seq,kind,item,mode,plan:snapshot,
+    at:Date.now(),elapsed:Math.round(performance.now()),failed:videoFailed})
+  snapshot=null
+  pending++
+  reports=reports.then(async()=>{
+    for(let i=0;i<3;i++){
+      try{
+        const r=await fetch('/play-log',{method:'POST',headers:{'Content-Type':'application/json','X-Frame':'kiosk'},
+          body,signal:AbortSignal.timeout(4500)})
+        if(r.ok) return
+        if(r.status<500) break
+      }catch{}
+      await new Promise(resolve=>setTimeout(resolve,500))
+    }
+    console.warn('Wiedergabeprotokoll nicht erreichbar')
+  }).finally(()=>pending--)
+}
+function beginRound(order,items,randomize){
+  queue=round(order,items,randomize)
+  runId++
+  activeRound=true
+  mode=randomize?'Zufall':'Liste'
+  snapshot=order.map(id=>{
+    const m=items[id]
+    return [id,m?.folderName||m?.folder||'Allgemein',m?.name||id,
+      m?.name?.toLowerCase().endsWith('.pdf')?m.page:0,m?.folder==='notices'?3:1]
+  })
+}
+function stopRound(){
+  record('end')
+  activeRound=false
+  queue=[]
+  videoFailed=false
 }
 const extra=document.querySelector('#extra')
 let overlayKey=''
@@ -228,7 +270,7 @@ async function tick() {
   const response=await fetch('/state',{signal:AbortSignal.timeout(6000)})
   if (!response.ok) return
   const {settings:base,images,videos,version:v,logo,items={}}=await response.json()
-  if (version && version!==v) return location.reload()
+  if (version && version!==v) {stopRound();return location.reload()}
   version=v
   updateLogo(logo)
   const s=playback(base,items[current])
@@ -253,29 +295,18 @@ async function tick() {
     stage.replaceChildren()
     current=null
     if(overlayKey) overlay(null)
-    queue=[]
+    if(activeRound) stopRound()
     previous=undefined
-    wasRandom=false
     return
   }
-  const mixed=Object.keys(items).length>0
   const key=JSON.stringify([order,s.shuffle])
   if (key!==previous) {
     previous=key
-    if(s.shuffle && wasRandom){
-      // A library edit must not restart a round. Additions join the next one.
-      const present=new Set(order)
-      queue=queue.filter(id=>present.has(id))
-    }else{
-      queue=[]
-      // Finish the active block when switching playback mode.
-      const active=items[current]
-      if(active && (active.folder==='event'||active.folder==='notices')){
-        queue=order.slice(order.indexOf(current)+1).filter(id=>items[id]?.folder===active.folder &&
-          (active.folder==='event'||items[id].name===active.name))
-      }
-    }
-    wasRandom=!!s.shuffle
+    // New uploads enter next round. Preserve the remaining order, including
+    // events and documents, even when settings change during playback.
+    const present=new Set(order)
+    queue=queue.filter(id=>present.has(id))
+    retryAt=0
     bad.clear()
   }
   if(emptyTimer){clearTimeout(emptyTimer);emptyTimer=null}
@@ -285,43 +316,50 @@ async function tick() {
     if (el.tagName==='VIDEO') {
       if (el.currentTime!==progress) {progress=el.currentTime;stalled=now}
       if (!el.ended && !el.error && now-stalled<15000) return
+      videoFailed=!el.ended
       if (el.ended) {
         videoEndedAt??=now
         if (now-videoEndedAt<s.gap*1000) return
       }
     } else {
       // Keep the decoded frame on screen until the next media is ready.
-      if (order.length===1 || now-started<s.seconds*1000) return
+      if ((order.length===1 && !queue.length && !items[current]?.seconds) || now-started<s.seconds*1000) return
       motion?.pause?.()
       if (now-started<(s.seconds+s.gap)*1000) return
     }
   }
-  const index=order.indexOf(current)+1
-  if (!queue.length && !changed && (mixed||s.shuffle)) queue=round(order,items,s.shuffle)
-  const candidates=changed?[current]:((s.shuffle||mixed)?queue:order.slice(index).concat(order.slice(0,index)))
+  if(!queue.length && !changed){
+    if(retryAt>now) return
+    beginRound(order,items,s.shuffle)
+  }
+  const candidates=changed?[current]:queue
   while (candidates.length) {
     const name=candidates.shift()
     const meta=items[name]
     const src='/image/'+encodeURIComponent(meta?.name||name)+'?'+
       (meta?'folder='+meta.folder+'&page='+meta.page+'&':'')+'v='+images[name]
     const options=playback(base,meta)
-    if (bad.get(src)>now) continue
+    if (bad.get(src)>now) {record("skip",name);continue}
     const next=await prepare(src,videos[name]==='ready',options)
     if (!next) {
-      bad.set(src,now+15000)
+      record("skip",name)
+      bad.set(src,Date.now()+15000)
       if (changed) { current=null; signature=null }
       continue
     }
     if(meta || overlayKey) overlay(meta)
     swap(next,options)
+    record("show",name)
+    videoFailed=false
     current=name
     signature=images[name]
     started=stalled=Date.now()
     progress=-1
     return
   }
+  if(!queue.length && !order.includes(current)) retryAt=Date.now()+15000
 }
-let bootDecoded=false
+let retryAt=0, bootDecoded=false
 async function loop() {
   if(splash && !bootDecoded){
     bootDecoded=true

@@ -353,6 +353,40 @@ class FrameTests(unittest.TestCase):
                 self.assertLess(first.getpixel((4,4))[1], 40)
         self.client.delete(url,headers=self.auth).raise_for_status()
 
+    def test_playback_history(self):
+        request = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"),
+                                  headers={"host":"127.0.0.1:8080","x-frame":"kiosk"})
+        plan = [["a","Allgemein","a.jpg",0,1], ["n","Ankündigungen","Info.pdf",1,3]]
+        def record(run, seq, kind="show", session="tv"):
+            return app.PlaybackEntry(session=session, run=run, seq=seq, at=10000*run+seq,
+                                     elapsed=10000*run+seq*1500, kind=kind, item="a" if seq==1 else "n",
+                                     mode="Liste", plan=plan if seq==1 else None)
+        self.assertEqual(self.client.post("/play-log", headers=self.auth,
+                         json=record(1,1).dict()).status_code,403)
+        self.assertEqual(self.client.get("/manage?history=true").status_code,401)
+        with self.assertRaises(app.HTTPException) as denied:
+            app.manage(request, user={"role":"group"}, history=True)
+        self.assertEqual(denied.exception.status_code,403)
+        for run in range(1,5):
+            for seq in range(1,5):
+                app.log_play(request,record(run,seq))
+                app.log_play(request,record(run,seq))
+        rows = self.client.get("/manage?history=true",headers=self.auth).json()
+        self.assertEqual([r["started"] for r in rows],[40001,30001,20001])
+        self.assertEqual([r["status"] for r in rows],["live","done","done"])
+        self.assertEqual(rows[1]["plan"],plan)
+        self.assertEqual([e["duration"] for e in rows[1]["events"]],[1500,1500,1500,5500])
+        self.assertIsNone(rows[0]["events"][-1]["duration"])
+        with app.closing(app.journal()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM plays").fetchone()[0],12)
+        app.log_play(request,record(5,1,"skip"))
+        app.log_play(request,record(5,2))
+        app.log_play(request,record(1,1,session="restart"))
+        rows = app.playback_history()
+        self.assertEqual(rows[1]["status"],"interrupted")
+        self.assertEqual(rows[1]["events"][0]["kind"],"skip")
+        self.assertEqual(rows[2]["events"][-1]["duration"],7000)
+
     def test_ui_version(self):
         page = self.client.get("/")
         self.assertIn("/assets/admin.js?v=" + app.VERSION, page.text)

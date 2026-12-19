@@ -106,6 +106,10 @@ function groupTitle(){
   }).catch(()=>{if(request===titleRequest) titleRevision=''})
 }
 function exit() {
+  logHistory=[]
+  logStamp=''
+  $('logRound').replaceChildren()
+  drawLog()
   clearTitleLogo()
   $('morePlayback').open=false
   closeViewer()
@@ -407,6 +411,8 @@ function clearGroups(){
   $('groupList').replaceChildren()
 }
 function cancelGroup(){
+  groupSession=null
+  $('groupStatus').textContent=''
   $('groupEdit').hidden=true
   $('groupEdit').reset()
   editing=''
@@ -428,11 +434,11 @@ function groupLogoControls(){
   $('groupLogo').disabled=removing
   $('groupPositionRow').hidden=removing || !(existing || $('groupLogo').files.length)
 }
-$('groupLogo').onchange=groupLogoControls
-$('groupRemove').onchange=groupLogoControls
+let groupSession=null
 function editGroup(key){
   cancelGroup()
   editing=key
+  groupSession={key,chain:Promise.resolve(),revision:0,token}
   const group=model.folders[key]
   $('groupName').value=group?.name||''
   groupLogoControls()
@@ -442,16 +448,45 @@ function editGroup(key){
 }
 $('addGroup').onclick=()=>editGroup('new')
 $('cancelGroup').onclick=cancelGroup
-$('groupEdit').onsubmit=run(async()=>{
-  const header={name:$('groupName').value.trim(),removeLogo:$('groupRemove').checked}
-  const logo=header.removeLogo?null:$('groupLogo').files[0]
-  const payload=new File([JSON.stringify(header)+'\n',logo||''],'group.bin',{type:'application/octet-stream'})
-  if(payload.size>8*1024*1024) throw Error('Logo zu groß (maximal 8 MiB inkl. Gruppendaten)')
-  await api('/logo?folder='+editing+'&corner='+$('groupPosition').value,'PUT',payload)
-  cancelGroup()
-  await refresh()
-  notice('Gruppe gespeichert')
-})
+function saveGroup(){
+  const session=groupSession
+  if(!session) return
+  const name=$('groupName').value.trim(), removeLogo=$('groupRemove').checked
+  const file=removeLogo?null:$('groupLogo').files[0]
+  const corner=$('groupPosition').value
+  if(!name){
+    $('groupStatus').textContent='Gruppennamen eingeben'
+    return
+  }
+  const revision=++session.revision
+  $('groupStatus').textContent='Speichert …'
+  session.chain=session.chain.then(async()=>{
+    if(token!==session.token || role!=='admin' || revision!==session.revision) return
+    const logo=file && file!==session.uploaded?file:null
+    const payload=new File([JSON.stringify({name,removeLogo})+'\n',logo||''],'group.bin',{type:'application/octet-stream'})
+    if(payload.size>8*1024*1024) throw Error('Logo zu groß (maximal 8 MiB inkl. Gruppendaten)')
+    const result=await api('/logo?folder='+session.key+'&corner='+corner,'PUT',payload)
+    session.key=result.folder
+    if(logo) session.uploaded=logo
+    if(groupSession===session){
+      editing=result.folder
+      if(file && $('groupLogo').files[0]===file) $('groupLogo').value=''
+    }
+    await refresh()
+    if(groupSession===session && revision===session.revision){
+      groupLogoControls()
+      $('groupStatus').textContent='Gespeichert'
+    }
+  }).catch(error=>{
+    if(groupSession===session) $('groupStatus').textContent=error.message
+    else if(session.token===token) notice(error.message)
+  })
+}
+$('groupName').onchange=saveGroup
+$('groupName').oninput=()=>{$('groupStatus').textContent=''}
+$('groupLogo').onchange=$('groupRemove').onchange=()=>{groupLogoControls();saveGroup()}
+$('groupPosition').onchange=saveGroup
+$('groupEdit').onsubmit=e=>{e.preventDefault();$('groupName').blur()}
 function programFields(){
   $('eventTitle').value=model.settings.event_name
   positions($('eventPosition'),model.settings.event_position,true)
@@ -867,7 +902,90 @@ $('remoteForm').onsubmit=run(async()=>{
   }
 })
 
-const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',collections:'Gruppen',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
+let logBusy=false, logHistory=[], logStamp=''
+const logDate=ms=>new Date(ms).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+function logText(tag,value){
+  const node=document.createElement(tag)
+  node.textContent=value
+  return node
+}
+function drawLog(){
+  const r=logHistory.find(row=>String(row.id)===$('logRound').value)||logHistory[0]
+  const list=$('logEntries'), summary=$('logSummary'), audit=$('logAudit')
+  list.replaceChildren()
+  audit.replaceChildren()
+  $('logRound').hidden=!r
+  if(!r){summary.textContent='Noch keine Wiedergaben';return}
+  const files=new Map(), seen=new Map(), notices=new Map(), issues=[]
+  let expected=0, shown=0
+  for(const [id,folder,name,page,target] of r.plan){
+    files.set(id,{folder,name,page,target})
+    expected+=target
+  }
+  for(const event of r.events){
+    const file=files.get(event.item)
+    if(!file){issues.push('Unbekannter Eintrag');continue}
+    const {folder,name,page,target}=file
+    const skip=event.kind==='skip', failed=event.kind==='failed'
+    const count=(seen.get(event.item)||0)+(skip||failed?0:1)
+    seen.set(event.item,count)
+    if(!skip && !failed) shown++
+    const line=document.createElement('li')
+    const label=name+(page?' · S. '+page:'')
+    const title=logText('span',label)
+    title.append(logText('small',folder+(target>1?' · '+count+'/'+target:'')))
+    const duration=event.duration==null?(r.status==='live'?'läuft':'–'):
+      (event.duration/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
+    if(skip||failed||count>target) line.className='logProblem'
+    line.append(logText('time',new Date(event.at).toLocaleTimeString('de-DE')),title,
+      logText('strong',skip?'Übersprungen':failed?'Fehler · '+duration:duration))
+    list.append(line)
+    if(skip||failed) issues.push(folder+' / '+label+' · Fehler')
+  }
+  for(const [id,{folder,name,page,target}] of files){
+    const count=seen.get(id)||0
+    if(target===3){
+      const counts=notices.get(name)||[]
+      counts.push(count)
+      notices.set(name,counts)
+    }
+    if(count>target || (count<target && r.status!=='live'))
+      issues.push(folder+' / '+name+(page?' · S. '+page:'')+' · '+count+'/'+target)
+  }
+  summary.textContent=r.mode+' · '+shown+' / '+expected+' Anzeigen'+
+    (r.status==='done' && !issues.length?' · Vollständig':issues.length?' · Abweichungen':'')
+  for(const [name,counts] of notices)
+    audit.append(logText('span',name+' · '+Math.min(...counts)+'/3'))
+  for(const issue of new Set(issues)){
+    const row=logText('span',issue)
+    row.className='logProblem'
+    audit.append(row)
+  }
+}
+$('logRound').onchange=drawLog
+async function refreshLog(){
+  if(logBusy || role!=='admin' || $('protocol').hidden || document.hidden) return
+  const login=token
+  logBusy=true
+  try{
+    const rows=await api('/manage?history=true')
+    if(login!==token || !Array.isArray(rows)) return
+    const stamp=JSON.stringify(rows)
+    if(stamp===logStamp) return
+    const follow=String(logHistory[0]?.id)===$('logRound').value
+    const chosen=$('logRound').value
+    logHistory=rows
+    logStamp=stamp
+    const states={live:'Läuft',done:'Beendet',interrupted:'Abgebrochen'}
+    $('logRound').replaceChildren(...rows.map(r=>new Option(
+      '#'+r.id+' · '+logDate(r.started)+' · '+states[r.status],r.id)))
+    if(!follow && rows.some(r=>String(r.id)===chosen)) $('logRound').value=chosen
+    drawLog()
+  }catch{if(login===token){logStamp='';$('logSummary').textContent='Protokoll nicht erreichbar'}}
+  finally{logBusy=false}
+}
+setInterval(refreshLog,5000)
+const titles={protocol:'Protokoll',library:'Mediathek',settings:'Anzeige',branding:'Logo',collections:'Gruppen',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
 for(const tab of $('categories').children) {
   $('settingsPage').add(new Option(tab.textContent,tab.dataset.page))
 }
@@ -900,6 +1018,7 @@ function showPage(){
     if(model?.remote)renderRemote(model.remote)
   }
   if(page==='system') refreshDevice()
+  if(page==='protocol') refreshLog()
   if(page==='settings') programFields()
   if(page!=='collections') cancelGroup()
   if(page==='branding') run(loadBrand)()

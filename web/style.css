@@ -439,3 +439,17 @@ header #pageTitle.groupTitle{
 @media (max-width:650px),(max-width:960px) and (pointer:coarse){
   body:has(>main:not([hidden]))>header:has(.groupTitle){grid-template-columns:48px minmax(0,1fr) 48px}
 }
+
+#logRound{width:100%;max-width:400px}
+#logAudit{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#logAudit span{padding:5px 10px;border-radius:12px;background:var(--tint);font-size:.9rem}
+#logEntries{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+#logEntries li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--edge)}
+#logEntries small{display:block}
+#logEntries time{color:var(--muted)}
+#logEntries strong{text-align:right;font-size:.92em;max-width:9em}
+.logProblem{color:var(--danger)}
+@media(max-width:500px){
+  #logEntries li{font-size:.88rem;gap:7px}
+  #logEntries strong{max-width:6em}
+}

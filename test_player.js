@@ -156,15 +156,19 @@ async function verifyFolders(source){
   await tick()
   if(!extra.hidden) throw Error('stale logo')
   settings.order=['p','g']
+  // The new upload must wait for all three planned notice slots.
   clock+=10000
   await tick()
   if(!stage.lastChild.media.src.includes('info.pdf')) throw Error('short PDF')
   clock+=10001
   await tick()
+  for(let n=0;n<2;n++){clock+=21000;await tick()}
   if(!stage.lastChild.media.src.includes('test.jpg')) throw Error('notice end')
+  // Finish the old list before switching modes.
+  for(let n=0;n<3;n++){clock+=21000;await tick()}
   settings.shuffle=true
   settings.order=['a.jpg','b.jpg','c.jpg','d.jpg','g','p']
-  for(const id of settings.order) state.images[id]='1'
+  for(const id of settings.order) state.images[id]??='1'
   const played=[]
   for(let i=0;i<8;i++){
     clock+=21000
@@ -192,7 +196,7 @@ function verifyMix(){
   const variations=new Set()
   for(let i=0;i<100;i++){
     const list=round(order,items,false)
-    if(list.length!==order.length || new Set(list).size!==list.length ||
+    if(list.length!==order.length+4 || new Set(list).size!==order.length ||
         list.indexOf('e2')!==list.indexOf('e1')+1 || list.indexOf('p2')!==list.indexOf('p1')+1 ||
         list.filter(id=>!items[id]).join('')!=='abc') throw Error('folder block order')
     variations.add(list.indexOf('e1'))
@@ -217,8 +221,31 @@ function verifyMix(){
     })
     last=list[list.length-1]
   }
+  for(const shuffle of [true,false]){
+    const photos=Array.from({length:30},(_,i)=>'photo'+i)
+    const mixed=round([...photos,'p1','p2'],items,shuffle)
+    const indexes=mixed.flatMap((id,i)=>id==='p1'?[i]:[])
+    if(indexes.join()!=='5,17,29'||indexes.some(i=>mixed[i+1]!=='p2')) throw Error('spacing '+indexes)
+    const notices=round(['p1','p2'],items,shuffle)
+    if(notices.join()!=='p1,p2,p1,p2,p1,p2') throw Error('only notices')
+  }
   const s=playback({seconds:10,motion:true,fit:'cover'},items.p1)
   if(s.seconds!==25 || s.motion || s.fit!=='contain') throw Error('PDF presentation')
 }
+async function verifyLog(){
+  const entries=[]
+  const doc={getElementById(){},querySelector(){}}
+  const run=new Function('document','location','crypto','fetch','performance','AbortSignal',
+    source.slice(0,source.lastIndexOf('loop()'))+`
+    beginRound(['a','n'],{n:{name:'B.pdf',page:1,folder:'notices',folderName:'Ankündigungen'}},true)
+    while(queue.length) record('show',queue.shift())
+    stopRound()
+    return reports`)
+  await run(doc,{host:'127.0.0.1:8080'},{randomUUID:()=> 'tv'},async(url,opts)=>{
+    entries.push(JSON.parse(opts.body));return {ok:true}
+  },{now:()=>100},{timeout(){}})
+  if(entries.length!==5 || entries[0].plan[1][4]!==3 || entries[1].plan!==null ||
+     entries[4].kind!=='end' || entries.filter(e=>e.item==='n').length!==3) throw Error('player log')
+}
 verifyMix()
-Promise.all([verifyPlayer(source),verifyTiming(source),verifyFolders(source)]).then(([a,b])=>console.log((a+b)+' player checks passed')).catch(error=>{console.error(error);process.exitCode=1})
+Promise.all([verifyPlayer(source),verifyTiming(source),verifyFolders(source),verifyLog()]).then(([a,b])=>console.log((a+b)+' player checks passed')).catch(error=>{console.error(error);process.exitCode=1})
