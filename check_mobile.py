@@ -1,0 +1,52 @@
+"""Browser-only CSS regression check. No running Pi or dashboard credentials needed."""
+from pathlib import Path
+import re
+
+from playwright.sync_api import sync_playwright
+
+
+web = Path("web")
+html = re.sub(r'<script .*?</script>|<link [^>]+>', '', (web / "index.html").read_text())
+css = (web / "style.css").read_text() + "\n" + (web / "logo.css").read_text()
+
+
+def check(page, name, width):
+    dimensions = page.evaluate("""() => {
+        const root = document.documentElement
+        return [root.clientWidth, root.scrollWidth,
+                ...Array.from(document.querySelectorAll('header,main,.surface,#login,#gallery'))
+                  .filter(el => el.offsetWidth).map(el => el.getBoundingClientRect().right)]
+    }""")
+    assert dimensions[0] == width and max(dimensions) <= width + 1, (name, width, dimensions)
+
+
+with sync_playwright() as pw:
+    for engine in (pw.chromium, pw.webkit):
+        browser = engine.launch()
+        for width in (320, 360, 375, 390, 430, 844):
+            page = browser.new_page(viewport={"width": width, "height": 390 if width == 844 else 844},
+                                    is_mobile=True, has_touch=True)
+            page.set_content(html)
+            page.add_style_tag(content=css)
+            page.focus("#username")
+            assert page.eval_on_selector("#username", "el => parseFloat(getComputedStyle(el).fontSize)") >= 16
+            check(page, "login", width)
+            page.evaluate("""() => {
+                document.querySelector('#login').hidden = true
+                document.querySelector('main').hidden = false
+                for (const id of ['account','panel','logout']) document.getElementById(id).hidden = false
+                document.getElementById('gallery').innerHTML = '<article><img><button class="mobileTile"></button></article>'.repeat(10)
+                document.getElementById('remoteServer').textContent = 'a'.repeat(90)
+            }""")
+            for section in ("library", "settings", "branding", "network", "members", "system"):
+                page.evaluate("""id => {
+                    const library = id === 'library'
+                    for (const el of document.querySelectorAll('main .surface')) el.hidden = el.id !== id
+                    document.querySelector('#categories').hidden = library
+                    document.querySelector('#homeButton').hidden = library
+                    document.querySelector('#gear').hidden = !library
+                    document.querySelector('#pageTitle').textContent = library ? 'Mediathek' : 'Einstellungen'
+                }""", section)
+                check(page, section, width)
+            page.close()
+        browser.close()

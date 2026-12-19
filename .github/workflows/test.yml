@@ -18,3 +18,10 @@ jobs:
 
       - name: Check HTTP rules twice in isolated network namespace
         run: sudo unshare --net bash -ec 'bash deploy/http-port.sh; bash deploy/http-port.sh; nft list chain ip frame_http dashboard | grep "redirect to :8080"'
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: python check_mobile.py

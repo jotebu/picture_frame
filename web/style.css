@@ -280,3 +280,19 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
   html[data-touch] :is(button,summary,input,select,#gallery):focus,
   html[data-touch] .themeSwitch input:focus+span{outline:none!important}
 }
+
+/* Keep the layout within the phone viewport without restricting pinch zoom. */
+@media (max-width:650px), (pointer:coarse){
+  input,select,textarea,#logoFile{font-size:max(16px,1rem)}
+}
+@media (max-width:650px), (max-width:960px) and (pointer:coarse){
+  body,header,main,.surface,#panel,#gallery,.brand,.loginWordmark,
+  .grid>*,.row>*,.lineForm>*,.metrics>*,.member>*,#categories>*{min-width:0}
+  main,.surface,#panel,#gallery,.grid,.lineForm,.row,button,input,select,progress{max-width:100%}
+  .surface,dialog,button,#categories,.menu{overflow-wrap:anywhere}
+  .logo-layout{grid-template-columns:minmax(0,1fr)}
+  .devicePair .lineForm{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:570px){
+  .metrics,.devicePair,.grid{grid-template-columns:minmax(0,1fr)}
+}
