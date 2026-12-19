@@ -45,9 +45,12 @@ failure='Prüfung fehlgeschlagen. Die bisherige Version bleibt aktiv.'
 report testing "Version $version wird geprüft …"
 test -s web/show.js
 test -s web/index.html
-python3 -m py_compile app.py
+python3 -m py_compile app.py deploy/frame_remote.py
 for file in *.sh; do bash -n "$file"; done
 runuser -u framebilder -- python3 -B -m unittest -v test_frame test_wifi
+if [[ -f /etc/picture-frame-remote.host ]]; then
+    runuser -u framebilder -- python3 -B -m unittest -v test_remote
+fi
 failure='Neustart fehlgeschlagen. Die vorherige Version wurde wieder aktiviert.'
 report restarting 'Anwendung wird neu gestartet …'
 switch_release "$new"

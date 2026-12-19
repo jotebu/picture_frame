@@ -175,3 +175,14 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
   body:has(> #login:not([hidden])) > header .brand{max-width:320px}
   #login:not([hidden]){margin-top:10px}
 }
+
+#network #remoteForm{border:0;border-bottom:1px solid var(--edge);margin:0 0 22px;padding:0 0 22px}
+.remoteSwitch{display:flex;align-items:center;gap:8px;cursor:pointer}
+#remoteEnabled{appearance:none;display:inline-block;width:44px;height:24px;min-height:0;padding:2px;margin:0;border-radius:20px;cursor:pointer}
+#remoteEnabled::before{content:"";display:block;width:18px;height:18px;background:var(--muted);border-radius:50%;transition:transform .15s}
+#remoteEnabled:checked{background:var(--action)}
+#remoteEnabled:checked::before{transform:translateX(20px);background:var(--inverse)}
+#remoteEnabled:disabled{opacity:.6;cursor:default}
+#remoteState[data-state=connected]{color:var(--action);font-weight:700}
+#remoteState[data-state=rejected],#remoteState[data-state=stopped]{color:var(--danger)}
+#remoteServer:empty{display:none}

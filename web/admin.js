@@ -39,6 +39,8 @@ function exit() {
   clearBrand()
   $('joinWifi').reset()
   $('changeKey').reset()
+  $('remoteForm').reset()
+  remoteDirty=false
   $('profiles').replaceChildren()
   $('newuser').reset()
   sessionStorage.removeItem('token')
@@ -155,6 +157,7 @@ async function refresh(full=false) {
   const data=await api('/manage')
   if(session!==token) return
   model=data
+  renderRemote(data.remote)
   $('hdmiStatus').textContent=data.hdmi || 'Keine Rückmeldung vom Kiosk'
   $('login').hidden=true
   document.querySelector('main').hidden=$('logout').hidden=false
@@ -396,6 +399,52 @@ $('joinWifi').onsubmit=run(()=>wifiSend('connect',{ssid:$('ssid').value,password
 $('changeKey').onsubmit=run(()=>wifiSend('key',{password:$('apKey').value}))
 setInterval(wifiRefresh,12000)
 
+let remoteDirty=false,remoteSaving=false
+function renderRemote(info){
+  if(!info) return
+  const labels={
+    missing:'Fernzugriffsdienst noch nicht eingerichtet.',
+    stopped:'Fernzugriffsdienst nicht erreichbar.',
+    disabled:'Deaktiviert',
+    starting:'Verbindung wird aufgebaut …',
+    connected:'Verbunden',
+    rejected:'Anmeldung am Vermittlungsserver abgelehnt. Schlüssel und Caddy-Freigabe prüfen.',
+    offline:'Server nicht erreichbar. Neuer Versuch folgt automatisch.'
+  }
+  $('remoteState').dataset.state=info.state
+  $('remoteState').textContent=labels[info.state]||'Status unbekannt'
+  $('remoteServer').textContent=info.host?'https://'+info.host:''
+  $('remoteEdit').hidden=!info.editable
+  $('remoteEnabled').disabled=!info.editable||remoteSaving
+  if(!remoteDirty) $('remoteEnabled').checked=info.enabled
+  $('remoteKey').placeholder=info.configured?'Gespeichert · leer lassen zum Beibehalten':'64 Zeichen'
+  $('remoteKey').required=$('remoteEnabled').checked&&!info.configured
+}
+$('remoteForm').oninput=()=>{
+  remoteDirty=true
+  renderRemote(model.remote)
+}
+$('remoteForm').onsubmit=run(async()=>{
+  if(remoteSaving || !model.remote.editable)return
+  remoteSaving=true
+  const key=$('remoteKey').value.trim()
+  const enabled=$('remoteEnabled').checked
+  $('remoteKey').value=''
+  $('remoteKey').disabled=$('remoteSave').disabled=$('remoteEnabled').disabled=true
+  const session=token
+  try{
+    const info=await api('/remote','PUT',{enabled,key})
+    if(session!==token || !model)return
+    remoteDirty=false
+    model.remote=info
+    notice('Fernzugriff gespeichert')
+  }finally{
+    remoteSaving=false
+    $('remoteKey').disabled=$('remoteSave').disabled=false
+    if(model)renderRemote(model.remote)
+  }
+})
+
 const titles={library:'Mediathek',settings:'Anzeige',branding:'Logo',members:'Benutzer',system:'Gerät',network:'Netzwerk'}
 function showPage(){
   if(!role) return
@@ -413,6 +462,11 @@ function showPage(){
   $('pageTitle').focus({preventScroll:true})
   window.scrollTo(0,0)
   if(page==='network') wifiRefresh()
+  else {
+    $('remoteKey').value=''
+    remoteDirty=false
+    if(model?.remote)renderRemote(model.remote)
+  }
   if(page==='system') refreshDevice()
   if(page==='branding') run(loadBrand)()
 }

@@ -8,8 +8,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg python3-dbus
-      - run: pip install fastapi uvicorn pillow httpx
-      - run: python -m unittest -v test_frame
+      - run: pip install fastapi uvicorn pillow httpx aiohttp
+      - run: python -m unittest -v test_frame test_remote
       - run: /usr/bin/python3 -m unittest -v test_wifi
       - run: for file in web/*.js; do node --check "$file"; done
       - run: for file in *.sh; do bash -n "$file"; done

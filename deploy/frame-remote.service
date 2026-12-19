@@ -1,0 +1,33 @@
+[Unit]
+Description=Bilderrahmen Fernzugriff
+After=network.target picture-frame.service
+PartOf=picture-frame.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=framebilder
+Group=framebilder
+WorkingDirectory=/opt/picture-frame/current
+ExecStart=/usr/bin/python3 -Bs /opt/picture-frame/current/deploy/frame_remote.py
+RuntimeDirectory=frame-remote
+RuntimeDirectoryMode=0700
+Restart=always
+RestartSec=4
+TimeoutStopSec=6
+UMask=0077
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+InaccessiblePaths=-/var/lib/picture-frame/bilder -/var/lib/picture-frame/cache -/var/lib/picture-frame/users.json
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

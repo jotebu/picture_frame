@@ -477,11 +477,72 @@ def hdmi(request: Request, status: str = ""):
         return Settings(**json.loads(CONFIG.read_text())).resolution if CONFIG.exists() else "auto"
 
 
+REMOTE_RUNTIME = Path("/run/frame-remote")
+REMOTE_HOST = Path("/etc/picture-frame-remote.host")
+
+
+def remote_config():
+    path = DATA / "remote.json"
+    if not path.exists():
+        return {"enabled": False, "key": "", "revision": ""}
+    return json.loads(path.read_text())
+
+
+def remote_status(request):
+    with lock:
+        cfg = remote_config()
+    try:
+        host = REMOTE_HOST.read_text().strip()
+    except OSError:
+        host = ""
+    state = "disabled" if not cfg["enabled"] else "starting"
+    if not host:
+        state = "missing"
+    else:
+        try:
+            live = json.loads((REMOTE_RUNTIME / "status").read_text())
+            if not 0 <= time.monotonic() - live["time"] < 15:
+                state = "stopped"
+            elif live["revision"] == cfg["revision"] and cfg["enabled"]:
+                state = live["state"]
+        except (OSError, ValueError, KeyError, TypeError):
+            state = "stopped"
+    return dict(enabled=cfg["enabled"], configured=bool(cfg["key"]), host=host, state=state,
+                editable=bool(host) and request.headers.get("host", "").split(":")[0].lower() not in (host, "frame-remote.invalid"))
+
+
+class RemoteSettings(BaseModel):
+    enabled: bool
+    key: str = ""
+
+
+@app.put("/remote", dependencies=[Depends(admin)])
+def set_remote(data: RemoteSettings, request: Request):
+    with lock:
+        admin(request)
+        status = remote_status(request)
+        if not status["editable"]:
+            raise HTTPException(403, "Fernzugriff nur am lokalen Gerät einrichten.")
+        key = data.key.strip()
+        if key and not re.fullmatch("[0-9a-f]{64}", key):
+            raise HTTPException(400, "Ungültiger Geräteschlüssel. Bitte alle 64 Zeichen einfügen.")
+        cfg = remote_config()
+        if data.enabled and not (key or cfg["key"]):
+            raise HTTPException(400, "Bitte zuerst den Geräteschlüssel eintragen.")
+        if data.enabled and status["state"] == "stopped":
+            raise HTTPException(503, "Der Fernzugriffsdienst läuft nicht.")
+        if key or cfg["enabled"] != data.enabled:
+            save(DATA / "remote.json", dict(enabled=data.enabled, key=key or cfg["key"],
+                                            revision=secrets.token_hex(12)))
+        return remote_status(request)
+
+
 @app.get("/manage", dependencies=[Depends(admin)])
-def manage():
+def manage(request: Request):
     status = UPDATE_DIR / "status"
     temp = sensor_value(Path("/sys/class/thermal/thermal_zone0/temp"))
-    return dict(**catalog(True), hdmi=hdmi_status[1] if time.monotonic()-hdmi_status[0] < 20 else "",
+    return dict(**catalog(True), remote=remote_status(request),
+                hdmi=hdmi_status[1] if time.monotonic()-hdmi_status[0] < 20 else "",
                 release=release_info, logo_slots=[slot for slot in ("fixed", "custom")
                                               if logo_path(slot).is_file()], rpm=fan_rpm(), temperature=round(temp / 1000, 1) if temp is not None else None,
                 users=[{"username": name, "role": info["role"]} for name, info in accounts().items()

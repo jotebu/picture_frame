@@ -26,7 +26,7 @@ if id framebilder >/dev/null 2>&1 && [[ ! -f $base/installed ]]; then
     exit 1
 fi
 apt-get update
-apt-get install -y python3-fastapi python3-httpx python3-uvicorn python3-pil wlr-randr chromium ffmpeg util-linux curl git sudo avahi-daemon network-manager python3-dbus dnsmasq-base iw nftables plymouth plymouth-themes imagemagick initramfs-tools python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1
+apt-get install -y python3-fastapi python3-aiohttp ca-certificates python3-httpx python3-uvicorn python3-pil wlr-randr chromium ffmpeg util-linux curl git sudo avahi-daemon network-manager python3-dbus dnsmasq-base iw nftables plymouth plymouth-themes imagemagick initramfs-tools python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1
 systemctl enable --now NetworkManager
 if ! iw reg get | grep -Eq 'country [A-Z]{2}:'; then
     read -rp 'WLAN-Ländercode für den Betriebsort [DE]: ' country
@@ -64,9 +64,9 @@ touch "$base/installed"
 install -d -o framebilder -g framebilder -m 700 "$data" "$data/bilder" "$data/cache"
 release=$(mktemp -d "$base/release.XXXXXXXX")
 chmod 755 "$release"
-cp -R app.py VERSION web deploy test_frame.py test_wifi.py *.sh "$release/"
+cp -R app.py VERSION web deploy test_frame.py test_wifi.py test_remote.py *.sh "$release/"
 chmod -R a+rX "$release"
-(cd "$release"; runuser -u framebilder -- python3 -B -m unittest -v test_frame test_wifi)
+(cd "$release"; runuser -u framebilder -- python3 -B -m unittest -v test_frame test_wifi test_remote)
 python3 -IB "$release/deploy/wifi.py" --check
 install -d -m 755 /usr/local/lib/picture-frame
 install -m 644 deploy/wifi.py /usr/local/lib/picture-frame/wifi.py
@@ -103,4 +103,7 @@ echo 'Setup-Dashboard http://192.168.4.1'
 echo "Dashboard http://$(hostname).local:8080"
 if [[ -f $data/setup-code ]]; then echo "Einrichtungscode: $(cat "$data/setup-code")"; fi
 bash ./install-splash.sh --packages-installed
+if [[ -n ${FRAME_REMOTE_HOST:-} || -f /etc/picture-frame-remote.host ]]; then
+    bash "$release/install-remote.sh" "${FRAME_REMOTE_HOST:-}"
+fi
 echo 'Installation abgeschlossen. Bitte mit sudo reboot neu starten.'

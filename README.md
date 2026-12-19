@@ -1,6 +1,19 @@
-# picture_frame · 1.2.0
+# picture_frame · 1.3.0
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
+
+## Optionaler Fernzugriff für einen Bilderrahmen (ab 1.3.0)
+
+Der integrierte Prozess `frame-remote.service` ist mit dem Vermittlungsdienst Bilderrahmen WSS 1.0.1 kompatibel. Er öffnet keinen eingehenden Port. Ein separater, bereits geschützter Relay-Server mit HTTPS, WebSocket-Unterstützung und einem eigenen Geräteschlüssel wird benötigt. Ohne Einrichtung bleibt der Fernzugriff aus.
+
+1. Bei vorhandenen Geräten das Dashboard aktualisieren und einmal per SSH `sudo bash /opt/picture-frame/current/install-remote.sh HOSTNAME` mit dem DNS-Namen des eigenen Vermittlers ausführen (ohne https://). Bei einer Neuinstallation alternativ `sudo FRAME_REMOTE_HOST=HOSTNAME bash install.sh`. Ein vorhandener separater Agent muss vorher mit `sudo systemctl disable --now bilderrahmen-wss@agent` gestoppt werden. Auf dem Bilderrahmen wird kein privates Repository benötigt.
+2. In einem vertrauenswürdigen lokalen Netz oder über eine SSH-Portweiterleitung als Admin **Einstellungen → Netzwerk → Fernzugriff** öffnen. Über ungeschütztes fremdes WLAN die Zugangsdaten nicht direkt per HTTP übertragen. Beispiel für einen lokalen SSH-Tunnel mit `ssh -L 18080:127.0.0.1:8080 BENUTZER@PI` und anschließend `http://127.0.0.1:18080`.
+3. Serveradresse kontrollieren, den 64-stelligen Geräteschlüssel einfügen, aktivieren und speichern. Der Schlüssel bleibt beim Deaktivieren lokal gespeichert. Das Feld leer lassen, um ihn beizubehalten. Zum Widerruf am Vermittler rotieren. Die Anzeige aktualisiert sich etwa alle sieben Sekunden.
+4. Über Mobilfunk die HTTPS-Adresse aufrufen und mit den vorhandenen Konten prüfen. Keine zusätzliche Benutzerverwaltung. Über den Tunnel ist die Kopplung schreibgeschützt. Unbekannte Routen, Ersteinrichtung und lokale Kioskfunktionen sind gesperrt. Die lokale Wiedergabe bleibt bei Ausfall der Verbindung verfügbar.
+
+Der root-verwaltete Zielname liegt in `/etc/picture-frame-remote.host`. Der Schlüssel liegt ausschließlich auf dem Gerät in der geschützten Datei `/var/lib/picture-frame/remote.json` und auf dem Vermittler. Backups entsprechend schützen. Das Dashboard liefert nur Status und Kopplungsinformationen. Der Vermittler verarbeitet die übertragenen Daten, deshalb nur einen eigenen vertrauenswürdigen Server verwenden. Die Freigabe im fremden Netzwerk vorab abstimmen.
+
+Der Agent liegt unter `current/deploy`. Beim Neustart des Hauptdienstes durch ein Dashboard-Update oder Rollback startet systemd auch den gekoppelten Agenten neu. Diagnose mit `systemctl status frame-remote` und `sudo journalctl -u frame-remote -n 25 --no-pager`. Bei einem Ausfall des Agenten läuft das Dashboard unabhängig weiter.
 
 ## Startbild B ab Version 1.2.0
 

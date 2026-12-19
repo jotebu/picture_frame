@@ -91,6 +91,36 @@ class FrameTests(unittest.TestCase):
             self.assertTrue(app.accounts()["owner"]["primary"])
             self.assertNotIn("primary", app.accounts()["admin2"])
 
+    def test_remote_pairing(self):
+        host = app.DATA / "remote-host"
+        host.write_text("frame.example.org")
+        runtime = app.DATA / "runtime"
+        runtime.mkdir()
+        (runtime / "status").write_text(app.json.dumps({"time":time.monotonic(),"revision":"","state":"disabled"}))
+        path = app.DATA / "remote.json"
+        self.addCleanup(path.unlink, missing_ok=True)
+        with patch.object(app, "REMOTE_HOST", host), patch.object(app, "REMOTE_RUNTIME", runtime):
+            put = lambda **data: self.client.put("/remote", headers=self.auth, json=data)
+            self.assertEqual(put(enabled=True).status_code, 400)
+            self.assertEqual(put(enabled=True, key="invalid").status_code, 400)
+            key = "a"*64
+            response = put(enabled=True, key=key)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(key, response.text)
+            self.assertTrue(response.json()["configured"])
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            cfg = app.remote_config()
+            (runtime / "status").write_text(app.json.dumps({"time":time.monotonic(),
+                "revision":cfg["revision"],"state":"connected"}))
+            result = self.client.get("/manage", headers=self.auth)
+            self.assertNotIn(key, result.text)
+            self.assertEqual(result.json()["remote"]["state"], "connected")
+            remote = {**self.auth, "Host":"frame-remote.invalid"}
+            self.assertEqual(self.client.put("/remote", headers=remote, json={"enabled":False}).status_code, 403)
+            self.assertFalse(put(enabled=False).json()["enabled"])
+            self.assertTrue(put(enabled=True).json()["enabled"])
+            self.assertEqual(app.remote_config()["key"], key)
+
     def test_ui_version(self):
         page = self.client.get("/")
         self.assertIn("/assets/admin.js?v=" + app.VERSION, page.text)
@@ -120,7 +150,7 @@ class FrameTests(unittest.TestCase):
         self.client.put(url,headers=guest,content=buf.getvalue()).raise_for_status()
         self.assertEqual(self.client.put(url,headers=guest,content=buf.getvalue()).status_code,409)
         for method,path in [("GET","/logo"),("PUT","/logo?corner=tl"),("DELETE","/logo"),("GET","/wifi"),("POST","/wifi/hotspot"),("GET","/manage"),("GET","/device"),("PUT","/device/fan/quiet"),("DELETE","/users/andy"),("GET",url),("DELETE",url),("POST","/users"),
-                            ("PUT","/settings"),("POST","/system/reboot")]:
+                            ("PUT","/remote"),("PUT","/settings"),("POST","/system/reboot")]:
             self.assertEqual(self.client.request(method,path,headers=guest,json=data).status_code,403)
         second = self.client.post("/login", headers={"x-frame":"login"}, json=data).json()["token"]
         self.client.post("/logout", headers={"x-frame":second}).raise_for_status()

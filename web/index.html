@@ -83,7 +83,16 @@
 <label>Position<select id="corner"><option value="tl">Oben links</option><option value="tr" selected>Oben rechts</option><option value="bl">Unten links</option><option value="br">Unten rechts</option></select></label>
 <div class="row"><button class="primary">Logo speichern</button><button id="removeLogo" type="button" hidden>Entfernen</button></div>
 </div></div></form>
-<section id="network" class="surface" hidden><h2>WLAN</h2>
+<section id="network" class="surface" hidden>
+<form id="remoteForm" autocomplete="off">
+<div class="row"><h2>Fernzugriff</h2>
+<label class="remoteSwitch"><input type="checkbox" role="switch" id="remoteEnabled" disabled> Aktivieren</label></div>
+<p id="remoteServer"></p><p id="remoteState" role="status"></p>
+<div id="remoteEdit" class="lineForm" hidden>
+<label>Geräteschlüssel<input type="password" id="remoteKey" autocomplete="new-password" spellcheck="false" autocapitalize="none" maxlength="64" pattern="[0-9a-f]{64}" title="64 Zeichen aus 0–9 und a–f"></label>
+<button id="remoteSave" class="primary">Speichern</button>
+</div></form>
+<h2>WLAN</h2>
 <p id="wifiStatus" aria-live="polite">WLAN-Status wird geladen …</p>
 <p id="wifiMessage"></p>
 <div class="row"><button id="scan">Netze suchen</button><button id="enableAP">Setup-Hotspot starten</button></div>
