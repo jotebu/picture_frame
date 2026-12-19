@@ -62,6 +62,13 @@ with sync_playwright() as pw:
                     assert page.locator("#gallery").bounding_box()["y"] >= icon["y"]+icon["height"]-1
                 else:
                     assert page.locator("#settingsPage").is_visible() == (width <= 960)
+                    if section == "settings":
+                        assert page.locator("#rotation").is_visible()
+                        assert not page.locator("#fit").is_visible()
+                        assert page.locator("#eventTitle").is_visible()
+                        page.locator("#morePlayback summary").click()
+                        assert page.locator("#fit").is_visible()
+                        check(page, "playback expanded", width)
                     if section == "network":
                         scan = page.locator("#scan").bounding_box()
                         wlan = page.locator("#visibleNetworks").bounding_box()

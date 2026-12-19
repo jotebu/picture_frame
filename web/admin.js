@@ -72,7 +72,42 @@ function notice(message) {
   clearTimeout(timer)
   timer=setTimeout(()=>box.hidden=true,6000)
 }
+let titleRevision='', titleUrl='', titleRequest=0
+function clearTitleLogo(){
+  titleRequest++
+  titleRevision=''
+  if(titleUrl) URL.revokeObjectURL(titleUrl)
+  titleUrl=''
+  $('pageTitle').classList.remove('groupTitle')
+}
+function groupTitle(){
+  const title=$('pageTitle')
+  const revision=model?.groupLogo || ''
+  title.classList.add('groupTitle')
+  if(title.dataset.name!==$('identity').textContent || !title.querySelector('span')){
+    const name=document.createElement('span')
+    name.textContent=title.dataset.name=$('identity').textContent
+    title.replaceChildren(name)
+  }
+  if(revision===titleRevision) return
+  const request=++titleRequest
+  title.querySelector('img')?.remove()
+  if(titleUrl) URL.revokeObjectURL(titleUrl)
+  titleUrl=''
+  titleRevision=revision
+  if(!revision) return
+  api('/me/logo').then(blob=>{
+    if(request!==titleRequest || role!=='group') return
+    const img=new Image()
+    img.alt=''
+    img.onload=()=>{if(request===titleRequest) title.prepend(img)}
+    img.onerror=()=>{if(request===titleRequest) titleRevision=''}
+    img.src=titleUrl=URL.createObjectURL(blob)
+  }).catch(()=>{if(request===titleRequest) titleRevision=''})
+}
 function exit() {
+  clearTitleLogo()
+  $('morePlayback').open=false
   closeViewer()
   token=''
   role=''
@@ -145,7 +180,7 @@ async function api(url, method='GET', data) {
     const reason=(await r.json().catch(()=>({}))).detail
     throw Object.assign(Error(typeof reason==='string'?reason:'Aktion fehlgeschlagen ('+r.status+')'),{status:r.status})
   }
-  return url.startsWith('/preview/')||(url.startsWith('/logo')&&method==='GET')?r.blob():r.json()
+  return url==='/me/logo'||url.startsWith('/preview/')||(url.startsWith('/logo')&&method==='GET')?r.blob():r.json()
 }
 const run=fn=>async e=>{
   e?.preventDefault()
@@ -512,6 +547,7 @@ async function refresh(full=false) {
   document.querySelector('main').hidden=$('logout').hidden=false
   if(role==='group'){
     if(full) showPage()
+    else groupTitle()
   }else{
     renderFolders(data)
     renderRemote(data.remote)
@@ -656,6 +692,7 @@ function backgroundControls(){
   }
 }
 for(const key of ['backdrop','blur','dim','feather']) $(key).oninput=backgroundControls
+$('morePlayback').addEventListener('invalid',()=>{$('morePlayback').open=true},true)
 $('settings').onsubmit=run(async()=>{
   const cfg={...model.settings}
   if(folder) delete cfg.order
@@ -850,7 +887,8 @@ function showPage(){
     $(page).scrollTop=0
   }
   for (const tab of $('categories').children) tab.setAttribute('aria-current',tab.dataset.page===page?'page':'false')
-  $('pageTitle').textContent=role==='admin'?(library?'Mediathek':'Einstellungen'):role==='group'?$('identity').textContent:'Medien hochladen'
+  if(role==='group') groupTitle()
+  else $('pageTitle').textContent=role==='admin'?(library?'Mediathek':'Einstellungen'):'Medien hochladen'
   document.title=titles[page]+' · Bilderrahmen'
   $('pageTitle').focus({preventScroll:true})
   window.scrollTo(0,0)

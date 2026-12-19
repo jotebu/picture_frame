@@ -280,6 +280,14 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(listing["settings"]["order"],["test.png"])
         self.assertNotIn("users",listing)
         self.assertNotIn("folders",listing)
+        self.assertTrue(listing["groupLogo"])
+        badge = self.client.get("/me/logo",headers=group)
+        badge.raise_for_status()
+        self.assertEqual(badge.content,self.client.get("/logo"+own,headers=self.auth).content)
+        self.assertEqual(self.client.get("/logo?folder="+ids[1],headers=group).status_code,403)
+        local.return_value=False
+        self.assertEqual(self.client.get("/me/logo",headers=group).status_code,401)
+        local.return_value=True
         for folder in ("",ids[1],"event","notices",".."):
             query = "?folder="+folder
             for method,path in (("PUT","/image/test.png"),("DELETE","/image/test.png"),

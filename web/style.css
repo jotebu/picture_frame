@@ -421,3 +421,19 @@ main:not([hidden]):has(#categories:not([hidden])){
   #categories:not([hidden])+#mobileNav,#categories{margin-bottom:5px}
   #settings>button.primary{position:static;box-shadow:none}
 }
+
+#morePlayback summary{
+  min-height:48px;display:flex;justify-content:space-between;padding:10px 14px;
+  color:var(--ink);background:var(--tint);border-radius:12px;font-weight:600
+}
+#morePlayback summary::after{content:'';width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px}
+#morePlayback[open] summary::after{transform:rotate(225deg);margin-block:4px 0}
+header #pageTitle.groupTitle{
+  display:flex!important;align-items:center;justify-content:center;gap:.32em;
+  min-width:0;white-space:nowrap;color:var(--ink);background:none
+}
+.groupTitle span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.groupTitle img{height:1em;width:auto;max-width:1.6em;object-fit:contain;flex:none}
+@media (max-width:650px),(max-width:960px) and (pointer:coarse){
+  body:has(>main:not([hidden]))>header:has(.groupTitle){grid-template-columns:48px minmax(0,1fr) 48px}
+}

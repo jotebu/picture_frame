@@ -829,7 +829,8 @@ def manage(request: Request, folder: str = "", user=Depends(member)):
         listing = catalog(True, folder)
         if user["role"] == "group":
             return dict(settings={"order": listing["settings"]["order"]}, images=listing["images"],
-                        videos=listing["videos"], folder=folder)
+                        videos=listing["videos"], folder=folder,
+                        groupLogo=accounts()[user["username"]].get("logo"))
         available = folders()
         for meta in available.values():
             if "corner" in meta:
@@ -1223,6 +1224,16 @@ def logo_info():
         except FileNotFoundError:
             return None
         return dict(options, revision=slot + "-" + revision)
+
+
+@app.get("/me/logo")
+def own_logo(user=Depends(member)):
+    with lock:
+        if user["role"] != "group":
+            raise HTTPException(403, "Nur für Gruppen")
+        folder = accounts().get(user["username"], {}).get("folder")
+        access(user, folder)
+        return read_logo(folder=folder)
 
 
 @app.get("/logo", dependencies=[Depends(display)])
