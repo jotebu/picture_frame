@@ -23,7 +23,7 @@ def watch():
         try:
             with urllib.request.urlopen("http://127.0.0.1:8080/boot-status", timeout=1) as r:
                 if float(r.read(64)) >= started:
-                    GLib.timeout_add(100, close)
+                    GLib.timeout_add(450, close)
                     return
         except (OSError, ValueError):
             pass
@@ -53,8 +53,9 @@ if __name__ == "__main__":
     for edge in (Layer.Edge.TOP, Layer.Edge.RIGHT, Layer.Edge.BOTTOM, Layer.Edge.LEFT):
         Layer.set_anchor(win, edge, True)
     win.connect("draw", paint)
-    win.show_all()
+    win.realize()
     win.get_window().set_cursor(Gdk.Cursor.new_for_display(win.get_display(), Gdk.CursorType.BLANK_CURSOR))
+    win.show_all()
     GLib.timeout_add_seconds(60, close)
     threading.Thread(target=watch, daemon=True).start()
     Gtk.main()

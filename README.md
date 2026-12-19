@@ -1,4 +1,4 @@
-# picture_frame · 1.6.6
+# picture_frame · 1.6.7
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -71,7 +71,9 @@ Der root-verwaltete Zielname liegt in `/etc/picture-frame-remote.host`. Der Schl
 
 Der Agent liegt unter `current/deploy`. Beim Neustart des Hauptdienstes durch ein Dashboard-Update oder Rollback startet systemd auch den gekoppelten Agenten neu. Diagnose mit `systemctl status frame-remote` und `sudo journalctl -u frame-remote -n 25 --no-pager`. Bei einem Ausfall des Agenten läuft das Dashboard unabhängig weiter.
 
-## Startbild B ab Version 1.2.0
+## Startbild B
+
+Ab 1.6.7 wird die Plymouth-Verzögerung auf null gesetzt und das Standard-Startabbild der Firmware-Partition geprüft (Pi 5 mit kernel_2712.img bzw. Pi 4 mit kernel8.img). Bei eigener Kernel- oder initramfs-Auswahl die verwendete Datei separat prüfen. Nach dem Neustart zeigt `sudo bash /opt/picture-frame/current/install-splash.sh --check` die aktiven Bootoptionen und die eingebetteten Dateien. Beim frühen Logo müssen HDMI und der Kernel bereits aktiv sein.
 
 Das feste Startbild mit den blauen Lichtwellen liegt lokal unter `web/boot.png`. Es benötigt keine Verbindung zum Internet. Im Dashboard gibt es dafür keine Einstellungen.
 
@@ -84,7 +86,7 @@ sudo bash /opt/picture-frame/current/install-splash.sh && sudo reboot
 Während der Einrichtung werden Pakete installiert und die initramfs-Dateien neu erstellt. Stromversorgung bis zum Abschluss sicherstellen. Der Installer sichert die Bootparameter und den Namen des bisherigen Plymouth-Themas unter `/var/backups/picture-frame-splash`. Für verschlüsselte Systeme mit Einträgen in crypttab ist das Skript nicht vorgesehen.
 
 - Ab der frühen Kernelanzeige ist eine farbreduzierte Fassung in Full HD vorgesehen. Der Pi skaliert das frühe Bild nicht. Je nach Monitor erscheinen anfangs Ränder oder ein mittiger Ausschnitt. Firmware, HDMI-Synchronisation und Auflösungswechsel können vorübergehend sichtbar bleiben.
-- Plymouth zeigt das Motiv mit animierten Ladepunkten. Ein temporäres Wayland-Fenster überbrückt den Kioskstart. Es schließt sich beim ersten lokalen Playerabruf oder nach spätestens 60 Sekunden.
+- Plymouth zeigt das Motiv mit animierten Ladepunkten. Ein temporäres Wayland-Fenster überbrückt den Kioskstart. Es schließt sich 450 ms nach dem ersten lokalen Playerabruf oder nach spätestens 60 Sekunden.
 - Der Player blendet zum ersten geladenen Medium über. Ohne Medien blendet er nach 2,5 Sekunden zur leeren Anzeige über. Die Drehung der Diashow betrifft nur die Wiedergabe. Der Bootscreen ist für Querformat ausgelegt.
 - Das Dashboard-Update allein aktualisiert den Player. Es verändert die Bootpartition nicht.
 

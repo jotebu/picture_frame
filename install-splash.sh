@@ -7,6 +7,22 @@ theme=/usr/share/plymouth/themes/picture-frame
 backup=/var/backups/picture-frame-splash
 hook=/etc/initramfs-tools/hooks/picture-frame-logo
 [[ -s $cmd && -s web/boot.png ]] || { echo 'Bootpartition oder Startbild fehlt.'; exit 1; }
+# Check the actual firmware partition, not just a generic /boot/initrd.img-*.
+firmware_image=/boot/firmware/initramfs8
+if grep -aq 'Raspberry Pi 5' /proc/device-tree/model && [[ -s /boot/firmware/kernel_2712.img ]]; then
+    firmware_image=/boot/firmware/initramfs_2712
+fi
+if [[ ${1:-} == --check ]]; then
+    echo "Kernel: $(uname -r)"
+    echo "Aktive Bootparameter:"
+    tr ' ' '\n' </proc/cmdline | grep -E '^(quiet|splash|fullscreen_logo|plymouth\.|vt\.global_cursor)' || true
+    echo "Bootkonfiguration:"
+    grep -E '^(auto_initramfs|initramfs|kernel=)' /boot/firmware/config.txt || true
+    echo "Plymouth: $(plymouth-set-default-theme)"
+    echo "Erwartetes Standard-Startabbild: $firmware_image"
+    lsinitramfs "$firmware_image" | grep -E '(firmware/picture-frame.tga|themes/picture-frame/boot.png)$'
+    exit 0
+fi
 if [[ ${1:-} == --restore ]]; then
     test -s "$backup/cmdline.txt"
     test -s "$backup/theme"
@@ -49,8 +65,8 @@ import re, sys
 line = Path(sys.argv[1]).read_text().strip()
 if not re.search(r'(?:^|\s)root=\S+', line) or '\n' in line:
     raise SystemExit("Unerwartete Bootparameter. Keine Änderung.")
-line = re.sub(r'(?<!\S)(?:console=tty1|quiet|splash|plymouth\.ignore-serial-consoles|(?:vt\.global_cursor_default|fullscreen_logo_name|fullscreen_logo|systemd\.show_status)=\S+)(?!\S)', '', line)
-Path(sys.argv[2]).write_text(line.strip() + ' splash plymouth.ignore-serial-consoles systemd.show_status=false vt.global_cursor_default=0 fullscreen_logo_name=picture-frame.tga fullscreen_logo=1\n')
+line = re.sub(r'(?<!\S)(?:console=tty1|quiet|splash|plymouth\.ignore-serial-consoles|(?:plymouth\.splash_delay|vt\.global_cursor_default|fullscreen_logo_name|fullscreen_logo|systemd\.show_status)=\S+)(?!\S)', '', line)
+Path(sys.argv[2]).write_text(line.strip() + ' splash plymouth.splash_delay=0 plymouth.ignore-serial-consoles systemd.show_status=false vt.global_cursor_default=0 fullscreen_logo_name=picture-frame.tga fullscreen_logo=1\n')
 PY
 install -d "$theme" /etc/initramfs-tools/hooks /lib/firmware
 install -m 644 deploy/picture-frame.plymouth deploy/picture-frame.script web/boot.png "$tmp/dot.png" "$theme/"
@@ -67,9 +83,11 @@ old_theme=$(plymouth-set-default-theme)
 trap 'plymouth-set-default-theme "$old_theme"; echo "Startbild konnte nicht aktiviert werden." >&2' ERR
 plymouth-set-default-theme picture-frame
 update-initramfs -u -k all
-initrd=$(find /boot -maxdepth 1 -name 'initrd.img-*' -type f | sort -V | tail -1)
-test -s "$initrd"
-lsinitramfs "$initrd" > "$tmp/list"
+if [[ ! -s $firmware_image ]]; then
+    echo "Standard-Startabbild $firmware_image fehlt. Bootkonfiguration prüfen." >&2
+    false
+fi
+lsinitramfs "$firmware_image" > "$tmp/list"
 grep -q 'firmware/picture-frame.tga$' "$tmp/list"
 grep -q 'themes/picture-frame/boot.png$' "$tmp/list"
 cmp "$cmd" "$tmp/old"
