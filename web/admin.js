@@ -489,7 +489,15 @@ $('groupName').oninput=()=>{$('groupStatus').textContent=''}
 $('groupLogo').onchange=$('groupRemove').onchange=()=>{groupLogoControls();saveGroup()}
 $('groupPosition').onchange=saveGroup
 $('groupEdit').onsubmit=e=>{e.preventDefault();$('groupName').blur()}
+function eventAlphaLabel(){
+  const value=$('eventAlpha').value+' %'
+  $('eventAlphaValue').textContent=value
+  $('eventAlpha').setAttribute('aria-valuetext',value)
+}
+$('eventAlpha').oninput=eventAlphaLabel
 function programFields(){
+  $('eventAlpha').value=model.settings.event_transparency??35
+  eventAlphaLabel()
   $('eventTitle').value=model.settings.event_name
   positions($('eventPosition'),model.settings.event_position,true)
   $('noticeSeconds').value=model.settings.announcement_seconds
@@ -878,6 +886,7 @@ $('settings').onsubmit=run(async()=>{
   }
   cfg.event_name=$('eventTitle').value.trim()
   cfg.event_position=$('eventPosition').value
+  cfg.event_transparency=Number($('eventAlpha').value)
   cfg.announcement_seconds=Number($('noticeSeconds').value)
   await api('/settings?section=display_all','PUT',cfg)
   await refresh()

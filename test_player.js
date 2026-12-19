@@ -124,7 +124,7 @@ async function verifyTiming(source){
 const source=require('fs').readFileSync('web/show.js','utf8')
 async function verifyFolders(source){
   let clock=0
-  const screen={style:{}},stage={style:{},append(node){this.lastChild=node}},extra={dataset:{},replaceChildren(child){this.lastChild=child;this.textContent=''}}
+  const screen={style:{}},stage={style:{},append(node){this.lastChild=node}},extra={style:{setProperty(key,value){this[key]=value}},dataset:{},replaceChildren(child){this.lastChild=child;this.textContent=''}}
   class Media{
     constructor(){this.tagName='IMG';this.style={}}
     append(){} remove(){} async decode(){}
@@ -149,6 +149,12 @@ async function verifyFolders(source){
   settings.order=['e1','e2']
   await tick()
   if(extra.textContent!=='Sommerfest'||extra.dataset.corner!=='bc'||!stage.lastChild.media.src.includes('one.jpg')) throw Error('event start')
+  if(extra.style['--event-opacity']!=='65%') throw Error('default event opacity')
+  for(const transparency of [0,73,100]){
+    items.e1.transparency=transparency
+    await tick()
+    if(extra.style['--event-opacity']!==(100-transparency)+'%') throw Error('event opacity')
+  }
   clock+=4001
   await tick()
   if(!stage.lastChild.media.src.includes('two.jpg')) throw Error('event end')

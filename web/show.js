@@ -137,7 +137,7 @@ function stopRound(){
 const extra=document.querySelector('#extra')
 let overlayKey=''
 function overlay(meta){
-  const key=JSON.stringify([meta?.corner,meta?.text,meta?.logo,meta?.folder])
+  const key=JSON.stringify([meta?.corner,meta?.text,meta?.transparency,meta?.logo,meta?.folder])
   if(!extra || key===overlayKey) return
   overlayKey=key
   extra.replaceChildren()
@@ -154,6 +154,7 @@ function overlay(meta){
     img.src='/logo?folder='+encodeURIComponent(meta.folder)+'&v='+meta.logo
   }else if(meta.text){
     extra.className='eventTitle'
+    extra.style.setProperty('--event-opacity',(100-(meta.transparency??35))+'%')
     extra.textContent=meta.text
     extra.hidden=false
   }

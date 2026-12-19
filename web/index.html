@@ -99,6 +99,8 @@
 <h2>Event</h2><div class="grid">
 <label>Eventname<input id="eventTitle" maxlength="80" placeholder="z. B. Sommerfest"></label>
 <label>Textposition<select id="eventPosition" required></select></label></div>
+<label>Hintergrundtransparenz <span class="rangeValue" id="eventAlphaValue">35 %</span>
+<input id="eventAlpha" type="range" min="0" max="100" step="1" value="35"></label>
 <h2>Ankündigungen</h2>
 <label>Anzeigedauer je Bild oder PDF-Seite (Sekunden)<input id="noticeSeconds" type="number" inputmode="numeric" min="1" max="86400" required></label>
 </div><button class="primary">Anzeige speichern</button></form>

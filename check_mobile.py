@@ -123,6 +123,9 @@ with sync_playwright() as pw:
             }
             const refresh=async()=>{model.folders.fox={name:'Füchse',corner:'br',logo:'1'}}
             """ + groups + logs + """
+            $('eventAlpha').value='72'
+            $('eventAlpha').dispatchEvent(new Event('input'))
+            if($('eventAlphaValue').textContent!=='72 %') throw Error('event slider')
             $('addGroup').click()
             $('groupName').value='Füchse'
             $('groupName').dispatchEvent(new Event('change'))
@@ -201,5 +204,20 @@ with sync_playwright() as pw:
             "settings": {"rotation": 0, "order": []}, "images": {}, "videos": {}, "version": "test"
         }))
         page.locator("#boot").wait_for(state="detached", timeout=10000)
+        page.set_viewport_size({"width":1920,"height":1080})
+        page.evaluate("""() => {
+            const title=document.getElementById('extra')
+            for(const transparency of [35,0,100]){
+                overlay({folder:'event',text:'Sommerfest',corner:'tc',transparency})
+                const style=getComputedStyle(title)
+                const expected=document.createElement('span')
+                expected.style.backgroundColor='rgba(0,0,0,'+(100-transparency)/100+')'
+                document.body.append(expected)
+                if(Math.abs(parseFloat(style.fontSize)-29.7)>.1 ||
+                   style.backgroundColor!==getComputedStyle(expected).backgroundColor ||
+                   style.opacity!=='1') throw Error('event appearance '+style.fontSize+' '+style.backgroundColor)
+                expected.remove()
+            }
+        }""")
         page.close()
         browser.close()

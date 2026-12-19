@@ -229,12 +229,12 @@ class FrameTests(unittest.TestCase):
     def test_combined_display_settings(self):
         with patch.object(app, "CONFIG", app.DATA / "combined-test.json"):
             app.save(app.CONFIG, {"order":["first.jpg","second.jpg"]})
-            values = dict(seconds=12, event_name="Sommerfest", event_position="bc",
+            values = dict(seconds=12, event_name="Sommerfest", event_position="bc", event_transparency=73,
                           announcement_seconds=30, order=["event.jpg"])
             self.client.put("/settings?section=display_all", headers=self.auth, json=values).raise_for_status()
             stored = app.json.loads(app.CONFIG.read_text())
             self.assertEqual(stored["order"],["first.jpg","second.jpg"])
-            for field in ("seconds","event_name","event_position","announcement_seconds"):
+            for field in ("seconds","event_name","event_position","event_transparency","announcement_seconds"):
                 self.assertEqual(values[field],stored[field])
 
     def test_local_group_network(self):
@@ -619,6 +619,7 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(self.client.put("/settings", headers=self.auth, json=settings).status_code, 200)
         self.assertEqual(app.catalog()["settings"]["rotation"], 270)
         for data in ({"resolution": "4k"}, {"blur": 101}, {"dim": -1}, {"feather": 26},
+                     {"event_transparency": -1}, {"event_transparency": 101},
                      {"seconds": 0}, {"rotation": 10}, {"duration": 9000}, {"background": "red"}):
             self.assertGreaterEqual(self.client.put("/settings", headers=self.auth, json=data).status_code, 400)
 

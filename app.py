@@ -53,6 +53,7 @@ class Settings(BaseModel):
     dim: int = 50
     feather: int = 7
     event_name: str = ""
+    event_transparency: int = 35
     event_position: Literal["tl","tc","tr","bl","bc","br"] = "tc"
     announcement_seconds: int = 20
     seconds: int = 10
@@ -387,7 +388,8 @@ def playlist():
                 revision = data["images"][name]
                 meta = dict(folder=folder, name=name, folderName=info["name"])
                 if folder == "event":
-                    meta.update(text=cfg["event_name"], corner=position(cfg["event_position"], result["logo"]))
+                    meta.update(text=cfg["event_name"], transparency=cfg["event_transparency"],
+                                corner=position(cfg["event_position"], result["logo"]))
                 elif folder == "notices":
                     meta.update(seconds=cfg["announcement_seconds"])
                 elif info.get("logo"):
@@ -1158,6 +1160,8 @@ def settings(data: Settings, folder: str = "", section: str = ""):
                 target(name, folder)
             save(directory(folder) / ".order.json", data.order)
         return
+    if not 0 <= data.event_transparency <= 100:
+        raise HTTPException(400, "Transparenz muss zwischen 0 und 100 % liegen")
     if not 1 <= data.announcement_seconds <= 86400 or len(data.event_name) > 80:
         raise HTTPException(400, "Titel bis 80 Zeichen, Dauer 1 bis 86400 Sekunden")
     if section == "program":
@@ -1167,6 +1171,7 @@ def settings(data: Settings, folder: str = "", section: str = ""):
             current = Settings(**json.loads(CONFIG.read_text())) if CONFIG.exists() else Settings()
             current.event_name = data.event_name.strip()
             current.event_position = data.event_position
+            current.event_transparency = data.event_transparency
             current.announcement_seconds = data.announcement_seconds
             save(CONFIG, current.dict())
         return
@@ -1188,7 +1193,7 @@ def settings(data: Settings, folder: str = "", section: str = ""):
                 data.order = current.order
             elif section == "display":
                 data.order = current.order
-                for key in ("event_name", "event_position", "announcement_seconds"):
+                for key in ("event_name", "event_position", "event_transparency", "announcement_seconds"):
                     setattr(data, key, getattr(current, key))
             else:
                 current.order = data.order

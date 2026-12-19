@@ -1,4 +1,4 @@
-# picture_frame · 1.7.0
+# picture_frame · 1.7.1
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -30,7 +30,7 @@ Der Dienst prüft beim Login und jeder authentifizierten Gruppenanfrage die dire
 - **Mediathek** bietet Admins die Ordnerauswahl. Ein Gruppenkonto sieht nur den eigenen Ordner und darf dort hochladen und löschen. Für eine gleichnamige Datei zuerst die alte löschen. Admins können die Reihenfolge am Desktop ändern.
 - In der Mediathek oben links markieren. Das rote × neben dem Speicherbalken löscht nach Bestätigung nur die markierten Dateien im geöffneten Ordner. Ein Ordnerwechsel hebt die Auswahl auf.
 - Nur im Event-Ordner lässt sich die Reihenfolge ändern. Am PC das Vorschaubild auf die Zielposition ziehen, auf dem Handy den Griff oben rechts benutzen. Alternativ den Griff fokussieren und die Pfeiltasten verwenden.
-- **Event** wird einmal pro Durchlauf als zusammenhängende Folge an einer zufälligen Stelle eingefügt. Die Reihenfolge entspricht der Mediathek (neue Einträge nach Dateiname). Eventname und Position unter **Einstellungen → Anzeige** speichern. Ein leerer Titel blendet den Text aus.
+- **Event** wird einmal pro Durchlauf als zusammenhängende Folge an einer zufälligen Stelle eingefügt. Die Reihenfolge entspricht der Mediathek (neue Einträge nach Dateiname). Eventname, Position und Hintergrundtransparenz unter **Einstellungen → Anzeige → Event** speichern. 0 % bedeutet deckendes Schwarz, 100 % blendet den Hintergrund aus. Standard sind 35 %. Die Schrift bleibt weiß. Ein leerer Titel blendet den Text aus.
 - **Ankündigungen** nimmt auch unverschlüsselte PDFs bis 40 MiB und 50 Seiten an. Jede PDF-Seite wird beim Upload lokal in ein Bild umgewandelt und in Seitenfolge vollständig angezeigt. Die Mediathek zeigt die erste Seite vollständig als kleines Vorschaubild. Anzeigedauer unter **Einstellungen → Anzeige** pro Foto oder PDF-Seite separat von 1 bis 86400 Sekunden, voreingestellt 20. Videos spielen wie in den anderen Ordnern bis zum Ende.
 - Änderungen an Gruppen werden automatisch gespeichert. Den Namen mit Enter oder beim Verlassen des Felds übernehmen. Logo und Position werden direkt beim Auswählen gespeichert.
 - **Einstellungen → Protokoll** zeigt Administratoren die laufende und die beiden vorherigen Runden. Die lokale SQLite-Datei unter `/var/lib/picture-frame/playback.sqlite3` enthält Namen und Zeiten, keine Bildinhalte. Der Player meldet jeden Wechsel. Die Dauer reicht vom Einblenden bis zum nächsten Wechsel einschließlich Standzeit und Ladezeit. Beim Stromausfall bleibt die letzte Dauer unbekannt. Die Messung erfolgt in Chromium, der Fernseher liefert keine Bildbestätigung.
