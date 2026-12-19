@@ -182,7 +182,7 @@ async function refresh(full=false) {
   observer.disconnect()
   const scrollTop=$('gallery').scrollTop
   $('gallery').replaceChildren()
-  $('count').textContent=order.length?order.length+' Medien · Reihenfolge mit Pfeilen ändern':'Noch keine Medien. JPG, PNG, WebP, MP4 oder MOV hinzufügen.'
+  $('count').textContent=order.length?order.length+' Medien':'Noch keine Medien. JPG, PNG, WebP, MP4 oder MOV hinzufügen.'
   order.forEach((name,i)=>{
     const card=document.createElement('article')
     const img=document.createElement('img')
