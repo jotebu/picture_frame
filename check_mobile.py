@@ -22,7 +22,11 @@ def check(page, name, width):
 
 def check_playback_toggle(page, width):
     assert page.locator("#morePlayback summary").evaluate("""el =>
-        Math.abs(el.offsetWidth - el.parentElement.clientWidth) <= 1 &&
+        !el.textContent.trim() && el.getAttribute('aria-label')==='Weitere Einstellungen' &&
+        el.offsetWidth===44 && el.offsetHeight>=44 &&
+        Math.abs(el.getBoundingClientRect().left + el.offsetWidth/2 -
+          el.parentElement.getBoundingClientRect().left - el.parentElement.clientWidth/2) <= 1 &&
+        getComputedStyle(el,'::after').transform!=='none' &&
         el.scrollHeight <= el.clientHeight + 1 &&
         el.scrollWidth <= el.clientWidth + 1
     """), ("playback toggle", width)
