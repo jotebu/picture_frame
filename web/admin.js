@@ -74,17 +74,50 @@ const run=fn=>async e=>{
 }
 const viewer=$('viewer')
 const phone=matchMedia('(max-width: 650px), (max-width: 960px) and (pointer: coarse)')
-let viewed='', previewUrl='', previewSequence=0, swipeStart=null
+const stage=$('viewerStage'), track=$('viewerTrack')
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const slides=new Map()
+let viewed='', swipeStart=null, offset=0, sliding=null
 function viewerTools(open){
   $('viewerTools').hidden=!open
   $('viewerMore').setAttribute('aria-expanded',String(open))
 }
-function resetPhoto(){
-  previewSequence++
-  $('viewerPhoto').removeAttribute('src')
-  $('viewerPhoto').alt=''
-  if(previewUrl) URL.revokeObjectURL(previewUrl)
-  previewUrl=''
+function discardSlide(name){
+  const slide=slides.get(name)
+  slides.delete(name)
+  slide.node.remove()
+  if(slide.url) URL.revokeObjectURL(slide.url)
+}
+function loadSlide(name){
+  const node=document.createElement('div'), photo=new Image(), status=document.createElement('span')
+  node.className='viewerSlide'
+  photo.className='viewerPhoto'
+  photo.alt=name
+  status.className='viewerStatus'
+  node.append(photo,status)
+  track.append(node)
+  const slide={node}
+  slides.set(name,slide)
+  const state=model.videos[name]
+  status.textContent=state==='pending'?'Video wird vorbereitet …':
+    state==='error'?'Konvertierung fehlgeschlagen':'Wird geladen …'
+  if(state!=='pending' && state!=='error'){
+    api('/preview/'+encodeURIComponent(name)+'?large=true').then(blob=>{
+      if(slides.get(name)!==slide) return
+      photo.onload=()=>{status.textContent=state?'▶ Videovorschau':''}
+      photo.onerror=()=>{status.textContent='Keine Vorschau'}
+      photo.src=slide.url=URL.createObjectURL(blob)
+    }).catch(()=>{status.textContent='Keine Vorschau'})
+  }
+  return slide
+}
+const translate=value=>'translate3d('+value+'%,0,0)'
+function resetPhoto(clear=true){
+  if(sliding) sliding.cancel()
+  sliding=null
+  offset=0
+  track.style.transform=translate(0)
+  if(clear) for(const name of slides.keys()) discardSlide(name)
   swipeStart=null
   viewerTools(false)
 }
@@ -94,37 +127,42 @@ function closeViewer(){
   viewed=''
   $('viewerName').textContent=''
 }
-function showMedia(name){
+function showMedia(name,reload=false){
   const order=model?.settings.order || []
   const i=order.indexOf(name)
   if(!phone.matches || role!=='admin' || i<0) return closeViewer()
-  resetPhoto()
+  resetPhoto(reload)
   viewed=name
-  const sequence=previewSequence
   $('viewerName').textContent=name
   $('viewerCount').textContent=(i+1)+' / '+order.length
   $('viewerPrev').disabled=i===0
   $('viewerNext').disabled=i===order.length-1
   if(!viewer.open) viewer.showModal()
-  const state=model.videos[name]
-  const status=$('viewerStatus')
-  status.textContent=state==='pending'?'Video wird vorbereitet …':
-    state==='error'?'Konvertierung fehlgeschlagen':'Wird geladen …'
-  if(state==='pending'||state==='error') return
-  api('/preview/'+encodeURIComponent(name)+'?large=true').then(blob=>{
-    if(sequence!==previewSequence) return
-    const photo=$('viewerPhoto')
-    photo.onload=()=>{if(sequence===previewSequence) status.textContent=state?'▶ Videovorschau':''}
-    photo.onerror=()=>{if(sequence===previewSequence) status.textContent='Keine Vorschau'}
-    photo.alt=name
-    photo.src=previewUrl=URL.createObjectURL(blob)
-  }).catch(()=>{if(sequence===previewSequence) status.textContent='Keine Vorschau'})
+  for(const key of slides.keys()){
+    if(key!==name && key!==order[i-1] && key!==order[i+1]) discardSlide(key)
+  }
+  for(const delta of [0,-1,1]){
+    const key=order[i+delta]
+    if(!key) continue
+    const {node}=slides.get(key)||loadSlide(key)
+    node.style.transform=translate(delta*100)
+    node.setAttribute('aria-hidden',String(delta!==0))
+  }
+}
+function neighbor(delta){
+  const order=model.settings.order
+  return order[order.indexOf(viewed)+delta]
 }
 function stepMedia(delta){
-  if(!viewer.open) return
-  const order=model.settings.order
-  const name=order[order.indexOf(viewed)+delta]
-  if(name) showMedia(name)
+  if(!viewer.open || sliding) return
+  const target=neighbor(delta)
+  const end=target?-100*delta:0
+  const finish=()=>target && delta?showMedia(target):resetPhoto(false)
+  if(reduceMotion.matches || offset===end || !track.animate) return finish()
+  const motion=track.animate([{transform:translate(offset)},{transform:translate(end)}],
+    {duration:Math.min(300,155+Math.abs(end-offset)*1.45),easing:'cubic-bezier(.22,.72,.24,1)',fill:'forwards'})
+  sliding=motion
+  motion.onfinish=()=>{if(sliding===motion) finish()}
 }
 $('viewerClose').onclick=closeViewer
 viewer.oncancel=e=>{e.preventDefault();closeViewer()}
@@ -145,16 +183,40 @@ viewer.onkeydown=e=>{
   if(e.key==='ArrowLeft') stepMedia(-1)
   if(e.key==='ArrowRight') stepMedia(1)
 }
-const stage=$('viewerStage')
 stage.onclick=()=>viewerTools(false)
-stage.ontouchstart=e=>{swipeStart=e.touches.length===1?e.touches[0]:null}
-stage.ontouchcancel=()=>{swipeStart=null}
+stage.ontouchstart=e=>{
+  if(sliding) return
+  if(e.touches.length!==1 || window.visualViewport?.scale>1.01){
+    resetPhoto(false)
+    return
+  }
+  const point=e.touches[0]
+  swipeStart={x:point.clientX,y:point.clientY,time:e.timeStamp,width:stage.clientWidth||1}
+}
+stage.ontouchmove=e=>{
+  if(!swipeStart || e.touches.length!==1) return
+  const dx=e.touches[0].clientX-swipeStart.x, dy=e.touches[0].clientY-swipeStart.y
+  if(!swipeStart.horizontal){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<6) return
+    if(Math.abs(dy)>=Math.abs(dx)){swipeStart=null;return}
+    swipeStart.horizontal=true
+    viewerTools(false)
+  }
+  if(reduceMotion.matches) return
+  const raw=100*dx/swipeStart.width
+  offset=neighbor(dx<0?1:-1)?Math.max(-100,Math.min(100,raw)):raw*.14
+  track.style.transform=translate(offset)
+}
+stage.ontouchcancel=()=>{if(swipeStart){swipeStart=null;stepMedia(0)}}
 stage.ontouchend=e=>{
   if(!swipeStart) return
-  const dx=e.changedTouches[0].clientX-swipeStart.clientX
-  const dy=e.changedTouches[0].clientY-swipeStart.clientY
+  const {x,y,time,width}=swipeStart
   swipeStart=null
-  if(Math.abs(dx)>=45 && Math.abs(dx)>Math.abs(dy)*1.5) stepMedia(dx<0?1:-1)
+  const dx=e.changedTouches[0].clientX-x, dy=e.changedTouches[0].clientY-y
+  const distance=Math.abs(dx)
+  const flick=distance>24 && distance/Math.max(1,e.timeStamp-time)>.45
+  const advance=distance>Math.abs(dy)*1.25 && (distance>width*.22 || flick)
+  stepMedia(advance?(dx<0?1:-1):0)
 }
 
 const observer=new IntersectionObserver(entries=>{
@@ -265,7 +327,7 @@ async function refresh(full=false) {
   const hash=JSON.stringify([order,data.images,data.videos])
   if (hash===stamp) return
   stamp=hash
-  if(viewer.open) showMedia(viewed)
+  if(viewer.open) showMedia(viewed,true)
   observer.disconnect()
   const scrollTop=$('gallery').scrollTop
   $('gallery').replaceChildren()

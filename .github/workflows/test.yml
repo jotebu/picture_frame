@@ -14,6 +14,7 @@ jobs:
       - run: for file in web/*.js; do node --check "$file"; done
       - run: for file in *.sh deploy/*.sh; do bash -n "$file"; done
       - run: node test_player.js
+      - run: node test_viewer.js
 
       - name: Check HTTP rules twice in isolated network namespace
         run: sudo unshare --net bash -ec 'bash deploy/http-port.sh; bash deploy/http-port.sh; nft list chain ip frame_http dashboard | grep "redirect to :8080"'

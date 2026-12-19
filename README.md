@@ -1,10 +1,10 @@
-# picture_frame · 1.4.0
+# picture_frame · 1.4.1
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
 ## Mediathek am Smartphone
 
-Das Plus öffnet die Dateiauswahl. Admins tippen auf ein Foto oder Videostandbild und blättern durch Wischen oder mit den Pfeilen. Über **•••** lässt sich das Medium nach Bestätigung löschen. Die Reihenfolge wird am Desktop geändert. Der Speicherstand steht unter **Einstellungen → Gerät**. Upload-Konten sehen nur die Dateiauswahl.
+Das Plus öffnet die Dateiauswahl. Admins tippen auf ein Foto oder Videostandbild und blättern durch Wischen oder mit den Pfeilen. Die Vorschau folgt der Fingerbewegung und lädt die benachbarten Bilder vor. Bei aktivierter Bewegungsreduktion entfällt die Animation. Über **•••** lässt sich das Medium nach Bestätigung löschen. Die Reihenfolge wird am Desktop geändert. Der Speicherstand steht unter **Einstellungen → Gerät**. Upload-Konten sehen nur die Dateiauswahl.
 
 ## Dashboard im normalen LAN und WLAN
 
