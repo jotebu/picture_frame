@@ -38,7 +38,7 @@ function updateLogo(info){
   img.onerror=()=>{if(loadingLogo===info.revision) loadingLogo=null}
   img.src='/logo?v='+encodeURIComponent(info.revision)
 }
-let current, signature, started = 0, queue = [], previous, version
+let current, signature, started = 0, queue = [], previous, wasRandom = false, version
 const bad = new Map()
 function shuffle(items) {
   for (let i=items.length-1; i>0; i--) {
@@ -62,8 +62,27 @@ function round(order,items,randomize){
     }else blocks.push([name])
   }
   if(event.length) blocks.push(event)
+  if(randomize){
+    // Shuffle once per round. Events and documents are indivisible blocks.
+    const media=shuffle(blocks.concat(regular.map(name=>[name])))
+    const docs=shuffle([...documents.values()])
+    const total=3*docs.length
+    const plan=[]
+    let cursor=0
+    for(let i=0;i<total;i++){
+      const before=Math.floor((i+0.5)*media.length/total)
+      while(cursor<before) plan.push(media[cursor++])
+      plan.push(docs[i%docs.length])
+    }
+    while(cursor<media.length) plan.push(media[cursor++])
+    // Protect the round boundary without splitting a PDF or event.
+    if(plan[0]?.[0]===current){
+      const other=plan.findIndex(block=>block[0]!==current)
+      if(other>0) plan.unshift(plan.splice(other,1)[0])
+    }
+    return plan.flat()
+  }
   blocks.push(...documents.values())
-  if(randomize) shuffle(regular)
   const slots=shuffle(blocks.concat(regular.map(()=>null)))
   let index=0
   const result=slots.map(block=>block||[regular[index++]])
@@ -235,19 +254,28 @@ async function tick() {
     current=null
     if(overlayKey) overlay(null)
     queue=[]
+    previous=undefined
+    wasRandom=false
     return
   }
   const mixed=Object.keys(items).length>0
   const key=JSON.stringify([order,s.shuffle])
   if (key!==previous) {
     previous=key
-    queue=[]
-    // Finish the active block even if other folders change while playing.
-    const active=items[current]
-    if(active && (active.folder==='event'||active.folder==='notices')){
-      queue=order.slice(order.indexOf(current)+1).filter(id=>items[id]?.folder===active.folder &&
-        (active.folder==='event'||items[id].name===active.name))
+    if(s.shuffle && wasRandom){
+      // A library edit must not restart a round. Additions join the next one.
+      const present=new Set(order)
+      queue=queue.filter(id=>present.has(id))
+    }else{
+      queue=[]
+      // Finish the active block when switching playback mode.
+      const active=items[current]
+      if(active && (active.folder==='event'||active.folder==='notices')){
+        queue=order.slice(order.indexOf(current)+1).filter(id=>items[id]?.folder===active.folder &&
+          (active.folder==='event'||items[id].name===active.name))
+      }
     }
+    wasRandom=!!s.shuffle
     bad.clear()
   }
   if(emptyTimer){clearTimeout(emptyTimer);emptyTimer=null}
@@ -269,7 +297,7 @@ async function tick() {
     }
   }
   const index=order.indexOf(current)+1
-  if (!queue.length && !changed && (mixed||s.shuffle)) queue=mixed?round(order,items,s.shuffle):shuffle(order.slice())
+  if (!queue.length && !changed && (mixed||s.shuffle)) queue=round(order,items,s.shuffle)
   const candidates=changed?[current]:((s.shuffle||mixed)?queue:order.slice(index).concat(order.slice(0,index)))
   while (candidates.length) {
     const name=candidates.shift()

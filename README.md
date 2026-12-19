@@ -1,4 +1,4 @@
-# picture_frame · 1.6.7
+# picture_frame · 1.6.8
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
 
@@ -30,7 +30,8 @@ Der Dienst prüft beim Login und jeder authentifizierten Gruppenanfrage die dire
 - **Mediathek** bietet Admins die Ordnerauswahl. Ein Gruppenkonto sieht nur den eigenen Ordner und darf dort hochladen und löschen. Für eine gleichnamige Datei zuerst die alte löschen. Admins können die Reihenfolge am Desktop ändern.
 - **Event** wird einmal pro Durchlauf als zusammenhängende Folge an einer zufälligen Stelle eingefügt. Die Reihenfolge entspricht der Mediathek (neue Einträge nach Dateiname). Eventname und Position unter **Einstellungen → Anzeige** speichern. Ein leerer Titel blendet den Text aus.
 - **Ankündigungen** nimmt auch unverschlüsselte PDFs bis 40 MiB und 50 Seiten an. Jede PDF-Seite wird beim Upload lokal in ein Bild umgewandelt und in Seitenfolge vollständig angezeigt. Die Vorschau zeigt Seite 1. Anzeigedauer unter **Einstellungen → Anzeige** pro Foto oder PDF-Seite separat von 1 bis 86400 Sekunden, voreingestellt 20. Videos spielen wie in den anderen Ordnern bis zum Ende.
-- Die Diashow streut Gruppenmedien einzeln und Ankündigungen dokumentweise zufällig ein. Die Reihenfolge der allgemeinen Medien bleibt bei ausgeschalteter Zufallswiedergabe erhalten. Das Hauptlogo bleibt sichtbar. Seine Ecke ist bei den Gruppen- und Eventpositionen ausgeblendet. Bei nachträglichen Konflikten wechselt die Zusatzanzeige automatisch auf die gegenüberliegende Seite.
+- **Zufallswiedergabe** mischt alle Ordner in einer gemeinsamen Runde. Jedes abspielbare Foto und Video kommt einmal vor, das Event bleibt als geordnete Folge zusammen. Jede Ankündigung erscheint dreimal verteilt über die Runde, bei PDFs jeweils mit allen Seiten in Reihenfolge. Bei sehr wenigen anderen Medien sind direkte Wiederholungen möglich. Gelöschte Dateien entfallen sofort, neue Dateien kommen ab der nächsten Runde dazu. Ein Player-Neustart beginnt eine neue Runde.
+- Bei Listenwiedergabe streut die Diashow Gruppenmedien einzeln und Ankündigungen dokumentweise zufällig ein. Die Reihenfolge der allgemeinen Medien bleibt bei ausgeschalteter Zufallswiedergabe erhalten. Das Hauptlogo bleibt sichtbar. Seine Ecke ist bei den Gruppen- und Eventpositionen ausgeblendet. Bei nachträglichen Konflikten wechselt die Zusatzanzeige automatisch auf die gegenüberliegende Seite.
 
 Die neuen Ordner liegen unter `/var/lib/picture-frame/ordner`, die bisherigen Dateien bleiben unter `/var/lib/picture-frame/bilder`. PDFs über die Mediathek hochladen. Bei Sicherungen das gesamte Datenverzeichnis einschließlich `pdf-seiten` und `users.json` schützen und gemeinsam sichern.
 

@@ -162,6 +162,27 @@ async function verifyFolders(source){
   clock+=10001
   await tick()
   if(!stage.lastChild.media.src.includes('test.jpg')) throw Error('notice end')
+  settings.shuffle=true
+  settings.order=['a.jpg','b.jpg','c.jpg','d.jpg','g','p']
+  for(const id of settings.order) state.images[id]='1'
+  const played=[]
+  for(let i=0;i<8;i++){
+    clock+=21000
+    await tick()
+    played.push(stage.lastChild.media.src.split('/image/')[1].split('?')[0])
+    if(i===2){
+      settings.order.push('later.jpg')
+      state.images['later.jpg']='1'
+    }
+  }
+  if(played.slice().sort().join()!=='a.jpg,b.jpg,c.jpg,d.jpg,info.pdf,info.pdf,info.pdf,test.jpg')
+    throw Error('upload restarted shuffle: '+played)
+  settings.order=settings.order.filter(id=>id!=='later.jpg')
+  for(let i=0;i<8;i++){
+    clock+=21000
+    await tick()
+    if(stage.lastChild.media.src.includes('later.jpg')) throw Error('deleted item replayed')
+  }
 }
 function verifyMix(){
   const {round,playback}=new Function('document',source.slice(0,source.lastIndexOf('loop()'))+';return {round,playback}')({getElementById(){},querySelector(){}})
@@ -177,6 +198,25 @@ function verifyMix(){
     variations.add(list.indexOf('e1'))
   }
   if(variations.size<2) throw Error('event placement')
+  const api=new Function('document',source.slice(0,source.lastIndexOf('loop()'))+
+    ';return (ids,meta,last)=>{current=last;return round(ids,meta,true)}')({getElementById(){},querySelector(){}})
+  const all={...items,n:{folder:'notices',name:'poster.png'}}
+  const ids=[...order,'n']
+  let last
+  for(let i=0;i<1000;i++){
+    const list=api(ids,all,last)
+    if(list[0]===last) throw Error('round boundary')
+    for(const id of ids){
+      const expected=all[id]?.folder==='notices'?3:1
+      if(list.filter(x=>x===id).length!==expected) throw Error('count '+id)
+    }
+    list.forEach((id,j)=>{
+      if(id==='p1' && list[j+1]!=='p2') throw Error('split PDF')
+      if(id==='e1' && list[j+1]!=='e2') throw Error('split event')
+      if(id===list[j+1]) throw Error('consecutive repeat')
+    })
+    last=list[list.length-1]
+  }
   const s=playback({seconds:10,motion:true,fit:'cover'},items.p1)
   if(s.seconds!==25 || s.motion || s.fit!=='contain') throw Error('PDF presentation')
 }
