@@ -201,15 +201,6 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
 
 /* Mobile media library */
 .mobileTile{display:none}
-.noticeCard{position:relative}
-.noticeCard .mobileTile{
-  display:block;position:absolute;inset:0 0 auto;width:100%;height:auto;
-  aspect-ratio:16/10;padding:0;margin:0;border:none;border-radius:0;
-  background:transparent;cursor:zoom-in
-}
-#gallery .noticeCard .mobileTile:hover{background:transparent}
-.noticeCard .mobileTile span{display:none}
-.noticeCard .mobileTile:focus-visible{outline-offset:-4px}
 @media (max-width:650px), (max-width:960px) and (pointer:coarse){
   body:has(>main:not([hidden]))>header,
   body:has(main:not([hidden]) #library:not([hidden]) #gallery>article)>header{
@@ -252,10 +243,8 @@ body:has(> #login:not([hidden])) > header :is(.brand span,.actions,#pageTitle){d
   }
   #gallery article{position:relative;width:100%;min-height:0;padding:0;border:none;border-radius:11px;aspect-ratio:1}
   #gallery article img{margin:0;width:100%;height:100%;object-fit:cover}
-  #gallery article>:not(img,.mobileTile){display:none}
   #gallery article img.pdfThumb{object-fit:contain}
-  #gallery .noticeCard .mobileTile{aspect-ratio:auto;height:100%}
-  #gallery .noticeCard .mobileTile span{display:block}
+  #gallery article>:not(img,.mobileTile){display:none}
   #gallery .mobileTile{
     position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:end;
     background:transparent;padding:7px;margin:0;border:0

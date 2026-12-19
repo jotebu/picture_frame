@@ -831,11 +831,6 @@ def manage(request: Request, folder: str = "", user=Depends(member)):
             return dict(settings={"order": listing["settings"]["order"]}, images=listing["images"],
                         videos=listing["videos"], folder=folder,
                         groupLogo=accounts()[user["username"]].get("logo"))
-        if folder == "notices":
-            listing["pdfPages"] = {
-                name: len(list(pages(key).glob("*.jpg")))
-                for name, key in listing["images"].items() if name.lower().endswith(".pdf")
-            }
         available = folders()
         for meta in available.values():
             if "corner" in meta:
@@ -855,7 +850,7 @@ def manage(request: Request, folder: str = "", user=Depends(member)):
 
 
 @app.get("/preview/{name}")
-def preview(name: str, large: bool = False, folder: str = "", page: int = 1, user=Depends(member)):
+def preview(name: str, large: bool = False, folder: str = "", user=Depends(member)):
     access(user, folder)
     from io import BytesIO
     from fastapi.responses import Response
@@ -863,9 +858,7 @@ def preview(name: str, large: bool = False, folder: str = "", page: int = 1, use
     if not p.is_file():
         raise HTTPException(404)
     if p.suffix.lower() == ".pdf":
-        p = pdf_file(p, page)
-        if large:
-            return FileResponse(p, media_type="image/jpeg")
+        p = pdf_file(p, 1)
     if p.suffix.lower() in VIDEOS:
         jpg = CACHE / (stamp(p.stat()) + ".jpg")
         if not jpg.exists():

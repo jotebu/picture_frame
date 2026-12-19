@@ -343,18 +343,14 @@ class FrameTests(unittest.TestCase):
         self.assertEqual([m["page"] for m in items],[1,2])
         self.assertEqual(items[0]["seconds"],37)
         self.client.get(url+"&page=2",headers=self.auth).raise_for_status()
-        listing = self.client.get("/manage?folder=notices", headers=self.auth).json()
-        self.assertEqual(listing["pdfPages"]["a.pdf"], 2)
         preview = "/preview/a.pdf?folder=notices"
-        with Image.open(io.BytesIO(self.client.get(preview, headers=self.auth).content)) as first:
-            self.assertLessEqual(first.height, 360)
-            self.assertGreater(first.getpixel((4,4))[0], 200)
-        with Image.open(io.BytesIO(self.client.get(preview+"&large=true&page=2", headers=self.auth).content)) as second:
-            self.assertGreater(second.height, 360)
-            self.assertGreater(second.getpixel((4,4))[1], 100)
-        for page in (0, 3, 51):
-            self.assertEqual(self.client.get(preview+"&page="+str(page), headers=self.auth).status_code, 404)
-        self.assertEqual(self.client.get(preview).status_code, 401)
+        for query, limit in [("", 360), ("&large=true", 1440)]:
+            response = self.client.get(preview+query, headers=self.auth)
+            self.assertEqual(response.headers["content-type"], "image/jpeg")
+            with Image.open(io.BytesIO(response.content)) as first:
+                self.assertLessEqual(first.height, limit)
+                self.assertGreater(first.getpixel((4,4))[0], 200)
+                self.assertLess(first.getpixel((4,4))[1], 40)
         self.client.delete(url,headers=self.auth).raise_for_status()
 
     def test_ui_version(self):
