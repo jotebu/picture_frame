@@ -1,3 +1,6 @@
+> **Hinweis zum Wechsel auf signierte Pakete**  
+> Dieses Repository dokumentiert den bisherigen Git-Stand bis 1.7.4. Neue Pakete werden über [Arvelaro Systems · Bilderrahmen](https://github.com/ArvelaroSystems/Bilderrahmen) bereitgestellt. Der bisherige Git-Updater wechselt nicht automatisch auf den neuen Kanal. Bitte bis zur Freigabe des ersten signierten Pakets die bestehende Installation weiterverwenden und beim Umstieg die dortigen Hinweise zur Prüfung des öffentlichen Schlüssels beachten. Die folgende Anleitung bezieht sich auf den bisherigen Stand.
+
 # picture_frame · 1.7.4
 
 Lokale HDMI-Diashow für Raspberry Pi 5 und 4. Die Bedienung erfolgt im Browser des Telefons, Tablets oder PCs. Die Wiedergabe funktioniert ohne WLAN und Internet. Für die Erstinstallation und GitHub-Updates wird Internet benötigt. Keine Abos, keine externen Schriftarten, keine Cloud für Medien.
